@@ -32,6 +32,14 @@ DNI_RE = re.compile(r"(?<![\w-])(?:\d{8}|[XYZ][- ]?\d{7})[- ]?[A-HJ-NP-TV-Z](?![
 NIR_RE = re.compile(r"(?<![\w+])[12][ .]?\d{2}[ .]?(?:0[1-9]|1[0-2]|[2-9]\d)[ .]?(?:\d{2}|2[AB])[ .]?\d{3}[ .]?\d{3}[ .]?\d{2}(?!\w)")  # France: NIR
 NRN_RE = re.compile(r"(?<![\w+.])\d{2}([.]?)\d{2}\1\d{2}[- .]?\d{3}[.]?\d{2}(?![\w.])")          # Belgium: national register number
 NRN_CUE = re.compile(r"(?i)(?:registre national|n[°o]\s*national|NISS|INSZ|rijksregister|num[ée]ro national)\D{0,12}$")
+# Company registration numbers. Not personal data, but written like phone numbers ("123 456 789", "0475.123.456"),
+# so they are recognised only to keep the phone, card and postcode rules off them.
+SIREN_RE = re.compile(r"(?<![\w.])\d{3}[ .]?\d{3}[ .]?\d{3}(?:[ .]?\d{5})?(?!\w|\.\d)")            # France: SIREN / SIRET
+SIREN_CUE = re.compile(r"(?i)(?:SIREN|SIRET|R\.?\s?C\.?\s?S\.?(?:\s+[\w' -]{2,30}?)?|immatricul\w*|RM|r[ée]pertoire des m[ée]tiers)"
+                       r"\W{0,6}(?:n[°o]\s*)?:?\s*$")
+SIREN_AFTER = re.compile(r"^\s*(?:R\.?\s?C\.?\s?S\.?|RM)\b")
+BCE_RE = re.compile(r"(?<![\w.])(?:BE\s?)?[01]?\d{3}[ .]?\d{3}[ .]?\d{3}(?!\w|\.\d)")
+BCE_CUE = re.compile(r"(?i)(?:entreprise|BCE|KBO|TVA|BTW|VAT|RPM|RPR|ondernemingsnummer|onderneming)\W{0,6}(?:n[°o]\s*)?:?\s*$")              # Belgium: company number
 AHV_RE = re.compile(r"(?<![\w.])756[.]?\d{4}[.]?\d{4}[.]?\d{2}(?![\w.])")                          # Switzerland: AHV/AVS number
 IPV4_RE = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
 EXT = r"(?:\s?(?:x|ext\.?)\s?\d{1,5})?"
@@ -95,13 +103,14 @@ ZIP_MAYBE = re.compile(
     r"|\d{4}-\d{3}"                                     # Portugal 3610-114
     r"|\d{2}-\d{3}"                                     # Poland 53-320
     r"|\d{3}\s\d{2}"                                    # Sweden, Czechia 114 55
+    r"|\d{2}\.\d{3}"                                    # Spain, written with a thousands dot: 31.500 Tudela
     r"|\d{5}|\d{4}|\d{3})\b")
 ZIP_KEYWORD = re.compile(r"(?:PLZ|Postleitzahl|ZIP(?: code)?|Zip(?: code)?|zip(?: code)?|Postcode|postcode|"
                          r"Postal code|postal code|[Cc]ode postal|CP|C\.P\.|[Cc][óo]digo postal|[Cc][óo]d\. postal)"
                          r"\s*(?:[:#]|is|ist|lautet|est|es|=)?\s*$")
 US_STATE = re.compile(r"\b(?:A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|"
                       r"O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]),?\s$")
-GAP = re.compile(r"^[\s,;|·\-\"']{0,4}$")              # what may sit between a postcode and its neighbour
+GAP = re.compile(r"^[\s,;|·\-\"'()]{0,4}$")            # what may sit between a postcode and its neighbour
 # ... or, after a city, a state or country code: "Aalborg NO 9100", "Austin, TX 78701"
 GAP_CODE = re.compile(r"^[\s,;|·]{0,3}(?:[A-Z]{2,3}|nan)?[\s,;|·]{0,3}$")
 YEAR = re.compile(r"1\d{3}|20\d\d")                  # four digits that are likely a year
@@ -185,6 +194,33 @@ def _ahv_ok(s):
     return len(d) == 13 and (10 - sum(x * (3 if i % 2 else 1) for i, x in enumerate(d[:12])) % 10) % 10 == d[12]
 
 
+def _bce_ok(s):
+    d = re.sub(r"\D", "", s)
+    d = d.zfill(10) if len(d) == 9 else d
+    return len(d) == 10 and 97 - int(d[:8]) % 97 == int(d[8:])
+
+
+def company_id_spans(text):
+    """French SIREN/SIRET next to "SIREN", "RCS", "immatriculée" (or before "RCS"), and Belgian company numbers with a
+    valid mod-97 check. Returned only to keep other rules off them."""
+    out = []
+    for m in SIREN_RE.finditer(text):
+        if _luhn_any(m.group()) and (SIREN_CUE.search(text[max(0, m.start() - 50):m.start()]) or SIREN_AFTER.match(text[m.end():])):
+            out.append((m.start(), m.end()))
+    for m in BCE_RE.finditer(text):
+        # written "0475.123.456" or "BE 0475 123 456" it is a company number; plain digits only after a keyword,
+        # since a mobile number such as "0470 123 456" passes the check one time in 97
+        sure = "." in m.group() or m.group().startswith("BE")
+        if _bce_ok(m.group()) and (sure or BCE_CUE.search(text[max(0, m.start() - 40):m.start()])):
+            out.append((m.start(), m.end()))
+    return out
+
+
+def _luhn_any(s):
+    d = [int(c) for c in s if c.isdigit()][::-1]
+    return sum(d[0::2] + [sum(divmod(2 * x, 10)) for x in d[1::2]]) % 10 == 0
+
+
 def national_id_spans(text):
     """Spanish DNI/NIE, French NIR, Belgian national register number and Swiss AHV number, checksum-verified.
     A Belgian number written as eleven plain digits counts only after a keyword ("registre national", "NISS")."""
@@ -212,6 +248,7 @@ def regex_spans(text, regions=PHONE_REGIONS):
             out.append(("IBAN", m.start(), m.end()))
     ids = national_id_spans(text)
     out += [("NATIONAL_ID", a, b) for a, b in ids]
+    ids = ids + company_id_spans(text)            # from here on: no phone or card inside an ID number
     for m in CARD_RE.finditer(text):
         if _luhn(m.group()) and all(m.end() <= a or m.start() >= b for a, b in ids):
             out.append(("CREDIT_CARD", m.start(), m.end()))
@@ -270,6 +307,10 @@ def zip_spans(text, entities):
         alone = text[ls:le].strip() == num
         block = alone and any(abs(e["start"] - a) < 120 and text.count("\n", min(e["end"], a), max(e["start"], b)) <= 2
                               for e in places)
+        if re.fullmatch(r"\d{2}\.\d{3}", num):           # dotted: only right before a town ("12.500 habitantes" is not)
+            if ZIP_KEYWORD.search(before) or near_after:
+                out.append((a, b))
+            continue
         four = len(num) == 4 and num.isdigit()
         three = len(num) == 3 and num.isdigit()
         keyword = bool(ZIP_KEYWORD.search(before))
@@ -395,6 +436,14 @@ class Detector:
             return [mk(typ, parts[0][1], parts[0][2])]
         if comma:                                   # "Last, First"
             return [mk("LAST_NAME", parts[0][1], parts[0][2]), mk("FIRST_NAME", parts[1][1], parts[-1][2])]
+        # "DUPONT Marie": a surname of 3+ capital letters that is not itself a first name, then a written-out first name
+        caps = [bool(p[0].isupper() and re.search(r"[^\W\d_]{2}", p[0])) for p in parts]
+        last_word = parts[-1][0]
+        if (caps[0] and not caps[-1] and (len(parts[0][0]) >= 3 or parts[0][0].lower() in PARTICLES)
+                and parts[0][0].lower() not in self.first_names
+                and re.fullmatch(r"[^\W\d_][^\W\d_'-]+(?:-[^\W\d_]+)*", last_word) and self._is_first_name(last_word)):
+            k = caps.index(False) if False in caps else len(parts) - 1   # "DUPONT Marie", "DE LA FUENTE Ana": surname first
+            return [mk("LAST_NAME", parts[0][1], parts[k - 1][2]), mk("FIRST_NAME", parts[k][1], parts[-1][2])]
         cut = None                                  # last name from a particle ("van der ...", "de la Fuente")
         for i in range(1, len(parts) - 1):
             if parts[i][0].lower() in PARTICLES:
@@ -469,11 +518,14 @@ class Detector:
         # "<Name> GmbH" is a company by rule, unless the tagger already has a longer company span around it
         rules = [r for r in legal_form_spans(text)
                  if not any(m["type"] == "ORG" and m["start"] <= r["start"] and m["end"] >= r["end"] for m in model)]
-        kept = []
+        # company registration numbers hold their place so that no phone, postcode or name is found inside them;
+        # they are dropped again below (not personal data)
+        kept = [{"type": "_COMPANY_ID", "start": a, "end": b} for a, b in company_id_spans(text)]
         for s in rx + rules + model:
             if all(s["end"] <= k["start"] or s["start"] >= k["end"] for k in kept):
                 kept.append(s)
         kept += zip_spans(text, kept)
+        kept = [s for s in kept if s["type"] != "_COMPANY_ID"]
         out = []
         for s in kept:
             if s["type"] == "PERSON" and split_names:

@@ -174,3 +174,33 @@ def test_generator_covers_belgium_and_switzerland():
     assert all(s.split()[0] in data.BelgianFaker.STREET_TYPES for s in streets)
     assert all(be.postcode().isdigit() and len(be.postcode()) == 4 for _ in range(20))
     assert any(getattr(f, "locales", None) == ["fr_CH"] for f in g.fakers["fr"])
+
+
+# ---- findings from real pages ---------------------------------------------------------------
+
+def test_company_registration_numbers_are_not_phones():
+    # SIREN 732 829 320 passes the Luhn check; Belgian company number 0403.170.701 passes mod 97
+    got = types("Nordvent SAS, RCS Lyon 732 829 320. Tél. 04 72 00 00 00")
+    assert ("PHONE", "04 72 00 00 00") in got and not any(t == "PHONE" and "829" in x for t, x in got)
+    assert not any(t == "PHONE" and "403" in x for t, x in types("N° d'entreprise : BE 0403.170.701 – Tél. 02 512 34 56"))
+    assert ("PHONE", "02 512 34 56") in types("N° d'entreprise : BE 0403.170.701 – Tél. 02 512 34 56")
+
+
+def test_phone_that_happens_to_pass_a_company_check_is_still_a_phone():
+    assert ("PHONE", "0403 170 701") in types("Call 0403 170 701 now")
+    assert ("PHONE", "732 829 320") in types("Tel. 732 829 320")
+
+
+def test_spanish_postcode_forms():
+    assert ("ZIP", "31.500") in types("C/ Mayor 4, 31.500 Tudela (Navarra)")
+    assert not any(t == "ZIP" for t, _ in types("Tiene 12.500 habitantes."))
+    assert ("ZIP", "28041") in types("Avda. de la Paz 3 (28041) Madrid")
+
+
+def test_surname_first_in_capitals():
+    assert split("DUPONT Marie") == [("LAST_NAME", "DUPONT"), ("FIRST_NAME", "Marie")]
+    assert split("DE LA FUENTE Ana") == [("LAST_NAME", "DE LA FUENTE"), ("FIRST_NAME", "Ana")]
+    assert split("Jean DUPONT") == [("FIRST_NAME", "Jean"), ("LAST_NAME", "DUPONT")]
+    assert split("LAURA BECKER") == [("FIRST_NAME", "LAURA"), ("LAST_NAME", "BECKER")]
+    assert split("HQ Austin") == [("FIRST_NAME", "HQ"), ("LAST_NAME", "Austin")]        # not a surname-first name
+    assert split("DENISE L") == [("FIRST_NAME", "DENISE"), ("LAST_NAME", "L")]

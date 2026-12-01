@@ -34,6 +34,9 @@ def coarsen(text, spans):
         if (out and c == "PERSON" and out[-1][2] == "PERSON" and lab == "LAST_NAME"
                 and out[-1][3] == "FIRST_NAME" and text[out[-1][1]:a] == " "):
             out[-1] = (out[-1][0], b, "PERSON", lab)
+        elif (out and c == "PERSON" and out[-1][2] == "PERSON" and lab == "FIRST_NAME" and out[-1][3] == "LAST_NAME"
+              and text[out[-1][1]:a] == " " and text[out[-1][0]:out[-1][1]].isupper()):
+            out[-1] = (out[-1][0], b, "PERSON", lab)        # "DUPONT Marie": surname first, in capitals
         elif out and c == "STREET" and out[-1][2] == "STREET" and text[out[-1][1]:a] in (" ", ", "):
             out[-1] = (out[-1][0], b, "STREET", lab)
         else:
@@ -409,6 +412,9 @@ FR += [
     "Contact presse : {first} {last} – {phone} – {email}",
     "Hébergeur : {company}, {street}, {zip} {city}",
     "Notre équipe\n{first} {last}\nFondateur\n{first2} {last2}\nResponsable commerciale",
+    "Conseil d'administration\n{LAST} {first}, président\n{first2} {last2}, trésorière",
+    "{LAST} {first}\nAdministratrice\n{company}",
+    "Maître {first} {LAST}\nAvocat\n{street}\n{zip} {city}",
 ]
 
 ES = [
@@ -673,9 +679,11 @@ class Generator:
         af = r.choice(self.name_fakers) if r.random() < 0.25 else f     # addresses from other countries
         first = self._pool(nf.first_name)
         last = self._pool(nf.last_name)
+        if lang == "fr" and r.random() < 0.15:          # "Jean DUPONT": French pages often write the surname in capitals
+            last = last.upper()
         company = self._pool(lambda: self.company(lang, f))
         vals = {
-            "first": (first, "FIRST_NAME"), "last": (last, "LAST_NAME"),
+            "first": (first, "FIRST_NAME"), "last": (last, "LAST_NAME"), "LAST": (last.upper(), "LAST_NAME"),
             "last2": (self._pool(nf.last_name), "LAST_NAME"),
             "first2": (self._pool(nf.first_name), "FIRST_NAME"),
             "company": (company, "COMPANY"),
