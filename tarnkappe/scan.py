@@ -23,6 +23,8 @@ LEGAL = (r"(?:GmbH\s*&\s*Co\.?\s*KGaA|GmbH\s*&\s*Co\.?\s*KG|gGmbH|GmbH|GMBH|mbH|
          r"Corporation|CORPORATION|S\.A\.U?|SA\.?|S\.p\.A\.|SpA|SPA|S\.a\.?\s?r\.l\.|S\.à\s?r\.l\.|SAS|S\.A\.S\.|SARL|SRL|S\.r\.l\.|S\.L\.U?\.?|SLU?|"
          # French and Swiss French: one-person and simplified companies, partnerships, property companies
          r"SASU|S\.A\.S\.U\.|EURL|E\.U\.R\.L\.|SNC|S\.N\.C\.|SCI|S\.C\.I\.|SCOP|SCP|SELARL|SELAS|Sàrl|SÀRL|"
+         # Belgium (French and Dutch forms): private/cooperative companies, non-profits, partnerships
+         r"SPRL|S\.P\.R\.L\.|SPRLU|SRL|SCRL|S\.C\.R\.L\.|SCRI|SCS|SComm|ASBL|A\.S\.B\.L\.|AISBL|VZW|V\.Z\.W\.|BVBA|CommV|"
          # Spanish: labour companies, cooperatives, "y Cía."
          r"S\.L\.L\.|SLL|S\.L\.N\.E\.|SLNE|S\.\s?Coop\.?(?:\s?And\.)?|Soc\.\s?Coop\.|S\.C\.P\.|S\.C\.|S\.R\.L\.|y\s+C[íi]a\.?|"
          r"B\.V\.|BV|N\.V\.|NV|C\.V\.|AB|Oy|ApS|A/S|AS|ASA|Sp\.\s?z\s?o\.o\.)")

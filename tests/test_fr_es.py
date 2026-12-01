@@ -131,3 +131,46 @@ def test_generator_case_changes_keep_labels_aligned():
     for text, spans in data.make("train", 4000, seed=11, fine=True):
         for a, b, _ in spans:
             assert text[a:b] == text[a:b].strip() and text[a:b]
+
+
+# ---- Belgium and Switzerland ----------------------------------------------------------------
+
+def test_belgian_legal_forms():
+    assert legal("Transports Lambert SRL, Les Amis du Parc ASBL et Dupont & Fils SPRL.") == \
+        ["Transports Lambert SRL", "Les Amis du Parc ASBL", "Dupont & Fils SPRL"]
+
+
+def test_prefixed_postcodes_win_over_the_taggers_pieces():
+    assert ("ZIP", "CH-1204") in types("CH-1204 Genève")
+    assert ("ZIP", "B-4000") in types("B-4000 Liège")
+
+
+def test_belgian_phone_list_is_not_merged():
+    got = types("Tél. +32 2 512 34 56 – 0470 12 34 56 – 02/512.34.56")
+    assert {("PHONE", "+32 2 512 34 56"), ("PHONE", "0470 12 34 56"), ("PHONE", "02/512.34.56")} <= got
+
+
+# ---- national identity numbers (published example numbers) ---------------------------------
+
+def test_national_ids_with_valid_checks():
+    for number in ["12345678Z", "X1234567L", "1 84 12 76 451 089 46", "85.07.30-033.28", "756.1234.5678.97"]:
+        assert ("NATIONAL_ID", number) in types(f"Identifiant : {number}"), number
+
+
+def test_national_ids_with_wrong_checks_are_ignored():
+    for number in ["12345678A", "756.1234.5678.98", "85.07.30-033.29"]:
+        assert not any(t == "NATIONAL_ID" for t, _ in types(f"Identifiant : {number}")), number
+
+
+def test_belgian_number_as_plain_digits_needs_a_keyword():
+    assert ("NATIONAL_ID", "85073003328") in types("Numéro de registre national : 85073003328")
+    assert not any(t == "NATIONAL_ID" for t, _ in types("Commande 85073003328 expédiée"))
+
+
+def test_generator_covers_belgium_and_switzerland():
+    g = data.Generator("train", seed=3, langs=("fr",))
+    be = next(f for f in g.fakers["fr"] if isinstance(f, data.BelgianFaker))
+    streets = [be.street_address() for _ in range(50)]
+    assert all(s.split()[0] in data.BelgianFaker.STREET_TYPES for s in streets)
+    assert all(be.postcode().isdigit() and len(be.postcode()) == 4 for _ in range(20))
+    assert any(getattr(f, "locales", None) == ["fr_CH"] for f in g.fakers["fr"])

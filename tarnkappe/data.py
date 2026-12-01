@@ -62,7 +62,75 @@ def first_names_extra():
     return set(FIRST_NAMES_EXTRA) | {plain(w) for w in FIRST_NAMES_EXTRA}
 
 
-LOCALES = {"en": ["en_US", "en_GB"], "de": ["de_DE", "de_AT"], "fr": ["fr_FR", "fr_CH"], "es": ["es_ES"]}
+# French covers France, French-speaking Switzerland and Belgium ("fr_BE" is our own BelgianFaker below: Faker's fr_BE
+# writes English street names and US phone numbers).
+LOCALES = {"en": ["en_US", "en_GB"], "de": ["de_DE", "de_AT"], "fr": ["fr_FR", "fr_CH", "fr_BE"], "es": ["es_ES"]}
+
+
+class BelgianFaker:
+    """French-speaking Belgium: towns, postcodes and surnames from Faker's nl_BE (which has real Belgian towns,
+    Walloon ones included), first names from fr_FR, French street names with Belgian box numbers ("bte 3"),
+    Belgian company forms and phone numbers."""
+    STREET_TYPES = ["Rue", "Rue", "Rue", "Avenue", "Avenue", "Chaussée", "Boulevard", "Place", "Drève", "Clos", "Square",
+                    "Allée", "Chemin", "Quai", "Galerie"]
+    FORMS = ["SRL", "SRL", "SA", "SPRL", "SC", "SCRL", "ASBL", "SNC", "SComm"]
+
+    def __init__(self):
+        self.fr, self.nl = Faker("fr_FR"), Faker("nl_BE")
+
+    def seed_instance(self, seed):
+        self.fr.seed_instance(seed)
+        self.nl.seed_instance(seed + 1)
+        self.rng = random.Random(seed + 2)
+
+    def first_name(self):
+        return self.fr.first_name() if self.rng.random() < 0.8 else self.nl.first_name()
+
+    def last_name(self):
+        return self.fr.last_name() if self.rng.random() < 0.45 else self.nl.last_name()
+
+    def city(self):
+        return self.nl.city()
+
+    def postcode(self):
+        return self.nl.postcode()
+
+    def street_name(self):
+        r = self.rng
+        typ = r.choice(self.STREET_TYPES)
+        k = r.random()
+        if k < 0.45:                                    # a person: "Rue Charles Dupont", "Avenue Dupont"
+            name = self.fr.last_name() if r.random() < 0.5 else self.fr.first_name() + " " + self.fr.last_name()
+            return f"{typ} {name}"
+        if k < 0.75:                                    # a town: "Chaussée de Namur"
+            town = self.nl.city() if r.random() < 0.6 else r.choice(["Namur", "Mons", "Bruxelles", "Liège", "Waterloo",
+                                                                     "Louvain", "Charleroi", "Wavre", "Tervuren"])
+            return f"{typ} de {town}"
+        return f"{typ} {r.choice(['de la Loi', 'de la Station', 'de l’Église', 'de la Gare', 'de la Croix', 'du Fer', 'de l’Industrie', 'de la Chapelle', 'des Combattants', 'du Moulin', 'des Champs', 'du Parc', 'des Alliés'])}"
+
+    def street_address(self):
+        r = self.rng
+        addr = f"{self.street_name()} {r.randint(1, 250)}{r.choice(['', '', '', 'A', 'B'])}"
+        if r.random() < 0.25:
+            addr += r.choice([" bte ", " boîte ", "/", " bt "]) + str(r.randint(1, 40))
+        return addr
+
+    def company(self):
+        r = self.rng
+        base = r.choice([self.last_name(), f"{self.last_name()}-{self.last_name()}", self.nl.company().split()[0]])
+        return f"{base} {r.choice(self.FORMS)}"
+
+    def phone_number(self):
+        r = self.rng
+        d = lambda n: "".join(str(r.randint(0, 9)) for _ in range(n))
+        return r.choice([f"02 {d(3)} {d(2)} {d(2)}", f"0{r.choice('4567')}{d(1)} {d(2)} {d(2)} {d(2)}",
+                         f"04{r.choice('6789')}{d(1)} {d(2)} {d(2)} {d(2)}", f"+32 {d(1)} {d(3)} {d(2)} {d(2)}",
+                         f"+32 4{r.choice('6789')}{d(1)} {d(2)} {d(2)} {d(2)}", f"0{d(1)}/{d(3)}.{d(2)}.{d(2)}",
+                         f"04{d(2)}/{d(2)}.{d(2)}.{d(2)}", f"0032 {d(1)} {d(3)} {d(2)} {d(2)}"])
+
+
+def _faker(loc):
+    return BelgianFaker() if loc == "fr_BE" else Faker(loc)
 DEFAULT_LANGS = ("en", "de")              # what the shipped model was trained on
 ALL_LANGS = ("en", "de", "fr", "es")
 
@@ -326,6 +394,22 @@ FR += [
     "L'équipe {product} a publié la version {num}.", "{product} est encore en panne ?", "Pas de souci, prends ton temps.",
     "Bonne nouvelle pour le lancement en {country}.", "On s'appelle {weekday} matin.", "Facture {num} en pièce jointe.",
 ]
+# legal notices and professional pages: France, Switzerland (IDE/UID), Belgium (numéro d'entreprise / BCE)
+FR += [
+    "Siège social : {street}, {zip} {city}",
+    "Éditeur du site : {company}, {street}, {zip} {city}. Directeur de la publication : {first} {last}.",
+    "Responsable de la publication : M. {first} {last}",
+    "{company}, société au capital de {num} €, RCS {city} {num}",
+    "Numéro d'entreprise : BE 0{num}.{num}.{num}\n{company}\n{street}\n{zip} {city}",
+    "IDE : CHE-{num}.{num}.{num}\n{company}\n{street}\n{zip} {city}",
+    "{first} {last}, avocat au barreau de {city}\n{street}, {zip} {city}\nTél. {phone}",
+    "Associé gérant : {first} {last}",
+    "Me {last} vous reçoit sur rendez-vous au {street}, {zip} {city}.",
+    "{first} {last}\nAdministratrice déléguée\n{company}",
+    "Contact presse : {first} {last} – {phone} – {email}",
+    "Hébergeur : {company}, {street}, {zip} {city}",
+    "Notre équipe\n{first} {last}\nFondateur\n{first2} {last2}\nResponsable commerciale",
+]
 
 ES = [
     "Hola {first}, gracias por tu mensaje.",
@@ -408,6 +492,18 @@ ES += [
     "El equipo de {product} publicó la versión {num}.", "¿Otra vez está caído {product}?", "Tranquilo, tómate tu tiempo.",
     "Buenas noticias sobre el lanzamiento en {country}.", "Hablamos el {weekday} por la mañana.", "Adjunto la factura {num}.",
 ]
+# legal notices and professional pages
+ES += [
+    "Titular: {first} {last}\nDomicilio: {street}, {zip} {city}\nCorreo electrónico: {email}",
+    "En cumplimiento de la LSSI, le informamos de que {company}, con domicilio en {street}, {zip} {city}, es titular de este sitio web.",
+    "Inscrita en el Registro Mercantil de {city}, tomo {num}, folio {num}, hoja {num}.",
+    "Responsable del tratamiento: {company}. Contacto: {email}",
+    "Administrador único: D. {first} {last}",
+    "{first} {last}, abogada colegiada en {city}\n{street}, {zip} {city}\nTel. {phone}",
+    "Nuestro equipo\n{first} {last}\nSocio fundador\n{first2} {last2}\nDirectora comercial",
+    "Contacto de prensa: {first} {last} | {phone} | {email}",
+    "Oficina central: {street} (planta {num}), {zip} {city}",
+]
 TEMPLATES = {"en": EN, "de": DE, "fr": FR, "es": ES}
 
 PRODUCTS = ["Windows", "Excel", "Slack", "Outlook", "Photoshop", "Android", "Chrome", "Firefox",
@@ -438,7 +534,8 @@ CO_SUFFIX = {"en": ["Inc.", "Inc", "LLC", "Ltd", "Ltd.", "Corp.", "Group", "Hold
                     "Technologies", "Labs", "Consulting", "Partners", "& Co."],
              "de": ["GmbH", "AG", "GmbH & Co. KG", "KG", "UG", "SE", "e.V.", "OHG", "Gruppe",
                     "Systeme", "Technik", "Consulting", "Holding"],
-             "fr": ["SARL", "SAS", "SA", "EURL", "SASU", "SNC", "SCI", "S.A.S.", "Sàrl", "Groupe",
+             "fr": ["SARL", "SAS", "SA", "EURL", "SASU", "SNC", "SCI", "S.A.S.", "Sàrl", "Sàrl", "SRL", "SPRL", "ASBL",
+                    "SCRL", "Groupe",
                     "Conseil", "Industries", "et Associés", "& Fils"],
              "es": ["S.L.", "S.A.", "SL", "SA", "S.L.U.", "S.Coop.", "SLL", "Grupo", "Consultores",
                     "Servicios", "Asociados", "e Hijos", "y Cía."]}
@@ -477,7 +574,7 @@ class Generator:
             locs = LOCALES[lang]
             self.fakers[lang] = []
             for loc in locs:
-                f = Faker(loc)
+                f = _faker(loc)
                 f.seed_instance(seed + (1000 if self.test else 0))
                 self.fakers[lang].append(f)
         self.name_fakers = []
@@ -525,7 +622,11 @@ class Generator:
             fmts = [f"0{n()} {d(2)} {d(2)} {d(2)} {d(2)}", f"0{n()}.{d(2)}.{d(2)}.{d(2)}.{d(2)}", f"0{n()}{d(8)}",
                     f"+33 {n()} {d(2)} {d(2)} {d(2)} {d(2)}", f"+33 (0){n()} {d(2)} {d(2)} {d(2)} {d(2)}",
                     f"+33{n()}{d(8)}", f"0{n()}-{d(2)}-{d(2)}-{d(2)}-{d(2)}", f"0033 {n()} {d(2)} {d(2)} {d(2)} {d(2)}",
-                    f"+41 {d(2)} {d(3)} {d(2)} {d(2)}", f"0{d(2)} {d(3)} {d(2)} {d(2)}"]       # Swiss Romandy
+                    f"+41 {d(2)} {d(3)} {d(2)} {d(2)}", f"0{d(2)} {d(3)} {d(2)} {d(2)}",         # Swiss Romandy
+                    f"+41 (0){d(2)} {d(3)} {d(2)} {d(2)}", f"07{r.choice('6789')} {d(3)} {d(2)} {d(2)}",
+                    f"02 {d(3)} {d(2)} {d(2)}", f"04{r.choice('6789')}{d(1)} {d(2)} {d(2)} {d(2)}",        # Belgium
+                    f"+32 {d(1)} {d(3)} {d(2)} {d(2)}", f"+32 4{r.choice('6789')}{d(1)} {d(2)} {d(2)} {d(2)}",
+                    f"0{d(1)}/{d(3)}.{d(2)}.{d(2)}", f"0032 {d(2)} {d(2)} {d(2)} {d(2)}"]
         elif lang == "es":
             m = lambda: r.choice("6789")              # 9 digits, mobiles 6/7, landlines 8/9
             fmts = [f"{m()}{d(2)} {d(3)} {d(3)}", f"+34 {m()}{d(2)} {d(3)} {d(3)}", f"+34 {m()}{d(8)}",
