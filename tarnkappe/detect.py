@@ -278,6 +278,8 @@ def regex_spans(text, regions=PHONE_REGIONS):
                 if (m.start, m.end) not in seen and not_id(m.start, m.end) and not re.search(r"\s[–—]\s", m.raw_string):
                     seen.add((m.start, m.end))
                     out.append(("PHONE", m.start, m.end))
+    # "Ley 34/2002": a law number and its year are not a phone ("030/2002" with its leading zero may be one)
+    out = [(t, a, b) for t, a, b in out if not (t == "PHONE" and re.fullmatch(r"[1-9]\d{0,2}/(?:19|20)\d\d", text[a:b]))]
     return [{"type": t, "start": a, "end": b, "score": 1.0, "source": "regex"} for t, a, b in out]
 
 

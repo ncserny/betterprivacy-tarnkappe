@@ -204,3 +204,7 @@ def test_surname_first_in_capitals():
     assert split("LAURA BECKER") == [("FIRST_NAME", "LAURA"), ("LAST_NAME", "BECKER")]
     assert split("HQ Austin") == [("FIRST_NAME", "HQ"), ("LAST_NAME", "Austin")]        # not a surname-first name
     assert split("DENISE L") == [("FIRST_NAME", "DENISE"), ("LAST_NAME", "L")]
+
+
+def test_law_references_are_not_phones():
+    assert not any(t == "PHONE" for t, _ in types("Ley 34/2002, de 11 de julio, de servicios de la sociedad de la información"))
