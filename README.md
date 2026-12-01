@@ -36,6 +36,12 @@ data in a text so it can be flagged or hidden.
 | `IBAN` | pattern + mod-97 checksum | DE89 3704 0044 0532 0130 00 |
 | `CREDIT_CARD` | pattern + Luhn checksum | 4111 1111 1111 1111 |
 | `IP_ADDRESS` | pattern (IPv4) | 192.168.0.12 |
+| `NATIONAL_ID` | pattern + check digit or letter: Spanish DNI/NIE, French NIR, Belgian national register number, Swiss AHV | 12345678Z, 756.1234.5678.97 |
+
+The patterns and rules also cover French and Spanish (France, French-speaking Switzerland, Belgium, Spain): phone
+formats, postcodes, legal forms (SARL, Sàrl, SRL, ASBL, S.L. …), titles, surname-first names and company registration
+numbers, which are kept from being read as phone numbers. A tagger trained on French and Spanish as well is built by
+`scripts/build_four_languages.sh`; see [French and Spanish](#french-and-spanish).
 
 ## Quick start
 
