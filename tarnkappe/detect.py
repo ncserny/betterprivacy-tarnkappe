@@ -17,7 +17,7 @@ except ImportError:                     # pragma: no cover
     phonenumbers = None
 
 # Countries whose national phone formats are recognised (international "+.." numbers always are).
-PHONE_REGIONS = ("DE", "AT", "CH", "GB", "US")
+PHONE_REGIONS = ("DE", "AT", "CH", "GB", "US", "FR", "ES")
 # Longest stretch of text given to the model at once (training texts were at most 400 tokens).
 MAX_TOKENS = 320
 
@@ -36,12 +36,16 @@ PHONE2_RE = re.compile(r"(?<!\d )(?<![\w.\-])(?:\(\d{2,5}\)\s?\d{3,4}|\d{3}[-.]\
 PHONE3_RE = re.compile(r"(?<![\w.\-/])\+?\(?\d[\d\s().\-/]{5,20}\d(?![\w\-/])")
 PHONE_BEFORE = re.compile(r"(?i)(?:call(?: me)?(?: on| at)?|phone|tel\.?|telefon|telephone|mobile?|mobil|handy|cell|fax|"
                           r"whats\s?app|ruf(?:nummer)?|anrufen|erreichbar unter|contact(?: me)? (?:on|at)|"
+                          r"appel(?:ez|er|le)(?:[- ]moi| nous)?(?: au)?|joindre au|fixe|ligne directe|num[ée]ro(?: de t[ée]l[ée]phone)?|"
+                          r"ll[áa]m(?:a|e|enos|ame|anos)(?: al)?|llamar al|whatsapp al|n[úu]mero(?: de tel[ée]fono)?|tfno\.?|telf\.?|"
                           r"number|nummer|nr\.|contact|kontakt|customer (?:care|service|support)|support|hotline|helpline|service client|"
                           r"t[ée]l[ée]phone|t[ée]l\.?|telefono|tel[ée]fono|telefone|tlf\.?|puhelin|m[óo]vil|cellulare|portable|"
                           r"reach (?:us|me|the office|our office) at|ring(?: me| us)?(?: on| at)?)\s*[:#\[(]?\s*$")
 PHONE_AFTER = re.compile(r"(?i)^\s*-?\s*(?:office|fax|mobile|cell|home|work|tel|büro|privat)\b")
 
-TITLE_BEFORE = re.compile(r"(?i)(?:herr|frau|dr|prof|mr|mrs|ms|miss|sir|von|van|de)\.?\s+$")
+TITLE_BEFORE = re.compile(r"(?i)(?:herr|frau|dr|prof|mr|mrs|ms|miss|sir|von|van|de)\.?\s+$"
+                          r"|\b(?i:monsieur|madame|mademoiselle|mme|mlle|ma[îi]tre|se[ñn]ora?|se[ñn]orita|sra|srta|do[ñn]a|dña|don)\.?\s+$"
+                          r"|\b(?:M|Me|Sr|D|Dª)\.\s+$")
 
 
 def brand_not_person(text, s, lex):
@@ -87,7 +91,8 @@ ZIP_MAYBE = re.compile(
     r"|\d{3}\s\d{2}"                                    # Sweden, Czechia 114 55
     r"|\d{5}|\d{4}|\d{3})\b")
 ZIP_KEYWORD = re.compile(r"(?:PLZ|Postleitzahl|ZIP(?: code)?|Zip(?: code)?|zip(?: code)?|Postcode|postcode|"
-                         r"Postal code|postal code)\s*(?:[:#]|is|ist|lautet|=)?\s*$")
+                         r"Postal code|postal code|[Cc]ode postal|CP|C\.P\.|[Cc][óo]digo postal|[Cc][óo]d\. postal)"
+                         r"\s*(?:[:#]|is|ist|lautet|est|es|=)?\s*$")
 US_STATE = re.compile(r"\b(?:A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|"
                       r"O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]),?\s$")
 GAP = re.compile(r"^[\s,;|·\-\"']{0,4}$")              # what may sit between a postcode and its neighbour
@@ -95,8 +100,14 @@ GAP = re.compile(r"^[\s,;|·\-\"']{0,4}$")              # what may sit between a
 GAP_CODE = re.compile(r"^[\s,;|·]{0,3}(?:[A-Z]{2,3}|nan)?[\s,;|·]{0,3}$")
 YEAR = re.compile(r"1\d{3}|20\d\d")                  # four digits that are likely a year
 
-TITLES = {"mr", "mrs", "ms", "miss", "dr", "prof", "herr", "herrn", "frau", "sir", "madam", "mx"}
-PARTICLES = {"von", "van", "de", "der", "den", "del", "della", "di", "da", "le", "la", "zu", "bin", "al", "el", "ten"}
+TITLES = {"mr", "mrs", "ms", "miss", "dr", "prof", "herr", "herrn", "frau", "sir", "madam", "mx",
+          "mme", "mlle", "monsieur", "madame", "mademoiselle", "maître", "docteur",                 # French
+          "sr", "sra", "srta", "señor", "señora", "señorita", "doña", "dña", "dra"}                 # Spanish
+# Single letters are initials as often as titles ("M. Smith", "D. Trump"), so they are never dropped from a name.
+# Written just before a name the model found, "M." / "Me" / "D." / "Dª" / lower-case "don" mark it as a surname.
+TITLE_MARK_BEFORE = re.compile(r"(?:\b(?:M|Me|D|Dª)\.|\bdon|\bdoña)\s*$")
+PARTICLES = {"von", "van", "de", "der", "den", "del", "della", "di", "da", "le", "la", "zu", "bin", "al", "el", "ten",
+             "du", "des", "dos"}
 # model label -> public label
 PUBLIC = {"ORG": "ORGANIZATION"}
 CONTEXT_BONUS = 0.2          # how much lower the company check's bar is after "worked at", "joined", "bei", "@"
@@ -104,12 +115,18 @@ CONTEXT_BONUS = 0.2          # how much lower the company check's bar is after "
 # ("jdoe-dev", "@jdoe", "max_1990").
 STREETISH = re.compile(r"(?i)(?:stra(?:ß|ss)e|str\.|gasse|weg|platz|allee|zeile|ufer|damm|ring|steig|chaussee|kai|"
                        r"street|st\.|avenue|ave\.?|road|rd\.?|lane|boulevard|blvd\.?|drive|dr\.?)(?:\s+\d+\w?(?:/\d+)?)?$")
+# French and Spanish put the street type first: "rue de la Paix", "Calle Mayor 5", "C/ Alcalá 45". Words that are also
+# English or company words ("Avenue", "Place", "Plaza", "Route") count only with a "de/du/des/del" after them.
+STREET_FIRST = re.compile(r"(?i)^(?:\d+\s*(?:bis|ter)?,?\s+)?(?:"
+                          r"(?:rue|boulevard|bd|allée|chemin|impasse|quai|calle|c/|avenida|avda\.?|paseo|carretera|ctra\.?|"
+                          r"camino|travesía|rambla|glorieta|callejón|pasaje|ronda)\s+\S"
+                          r"|(?:avenue|av\.|place|plaza|pza\.?|route|cours|square|passage)\s+(?:de|du|des|del|de la|de los|de las|d')\b)")
 USERNAME = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
 
 
 def not_a_company(text, s):
     word = text[s["start"]:s["end"]]
-    if STREETISH.search(word):
+    if STREETISH.search(word) or STREET_FIRST.match(word):
         return True
     if s["start"] > 0 and text[s["start"] - 1] == "@":
         return True
@@ -307,10 +324,11 @@ class Detector:
         parts = [(m.group(), s["start"] + m.start(), s["start"] + m.end())
                  for m in re.finditer(r"[^\s,]+", text[s["start"]:s["end"]])]
         had_title = False
-        while parts and parts[0][0].rstrip(".").lower() in TITLES:
+        while parts and (parts[0][0].rstrip(".").lower() in TITLES or parts[0][0] in ("don", "doña") and len(parts) > 1):
             parts.pop(0); had_title = True
-        before = re.search(r"(\w+)\.?\s*$", text[max(0, s["start"] - 24):s["start"]])   # a title just before the name
-        had_title = had_title or bool(before and before.group(1).lower() in TITLES)
+        window = text[max(0, s["start"] - 24):s["start"]]
+        before = re.search(r"(\w+)\.?\s*$", window)   # a title just before the name
+        had_title = had_title or bool(before and before.group(1).lower() in TITLES) or bool(TITLE_MARK_BEFORE.search(window))
         if not parts:
             return []
         mk = lambda typ, a, b: {"type": typ, "start": a, "end": b, "score": s["score"], "source": "model"}
@@ -321,12 +339,25 @@ class Detector:
             return [mk(typ, parts[0][1], parts[0][2])]
         if comma:                                   # "Last, First"
             return [mk("LAST_NAME", parts[0][1], parts[0][2]), mk("FIRST_NAME", parts[1][1], parts[-1][2])]
-        cut = len(parts) - 1                        # last name = final word, or from a particle ("van der ...")
+        cut = None                                  # last name from a particle ("van der ...", "de la Fuente")
         for i in range(1, len(parts) - 1):
             if parts[i][0].lower() in PARTICLES:
                 cut = i
                 break
+        if cut is None:
+            # first name = the leading known first names and initials ("María José", "Jean-Pierre", "John F."), last name
+            # = the rest: Spanish and Portuguese double surnames stay together ("García López"). At least one word each.
+            run = 0
+            while run < len(parts) - 1 and self._is_first_name(parts[run][0]):
+                run += 1
+            cut = run or len(parts) - 1               # no known first name: last name = final word, as before
         return [mk("FIRST_NAME", parts[0][1], parts[cut - 1][2]), mk("LAST_NAME", parts[cut][1], parts[-1][2])]
+
+    def _is_first_name(self, w):
+        if re.fullmatch(r"[A-ZÀ-ÖØ-Þ]\.?", w):        # an initial
+            return True
+        w = w.rstrip(".").lower()
+        return w in self.first_names or ("-" in w and all(p in self.first_names for p in w.split("-") if p))
 
     # ---- public API ----
     def org_cut(self, profile):
@@ -364,7 +395,7 @@ class Detector:
         rx.sort(key=lambda s: s["start"] - s["end"])       # longer regex hit wins
         model = self._model_spans(text, thr)
         for s in model:                                     # a street name is an address, not a company
-            if s["type"] == "ORG" and STREETISH.search(text[s["start"]:s["end"]]):
+            if s["type"] == "ORG" and (STREETISH.search(text[s["start"]:s["end"]]) or STREET_FIRST.match(text[s["start"]:s["end"]])):
                 s["type"] = "STREET"
         model = [s for s in model
                  if re.search(r"[^\W\d_]{2}", text[s["start"]:s["end"]])                    # not just "&", "B" or an emoji

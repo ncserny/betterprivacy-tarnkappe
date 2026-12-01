@@ -207,6 +207,7 @@ def main():
     for loc in ["en_US", "en_GB", "de_DE", "de_AT"] + data.NAME_LOCALES:
         f = Faker(loc); f.seed_instance(1)
         names |= {f.first_name().lower() for _ in range(4000)}
+    names |= data.first_names_extra()
     open(f"{a.out}/first_names.txt", "w", encoding="utf-8").write("\n".join(sorted(names)))
 
     # ---- ONNX export (batch of 1, variable length) + dynamic int8 quantisation ----

@@ -21,25 +21,46 @@ import re
 LEGAL = (r"(?:GmbH\s*&\s*Co\.?\s*KGaA|GmbH\s*&\s*Co\.?\s*KG|gGmbH|GmbH|GMBH|mbH|gUG|UG\s*\(haftungsbeschränkt\)|UG|GUG|AG|KGaA|KG|OHG|SE|"
          r"e\.\s?V\.|e\.\s?K\.|eG|GbR|Inc\.?|INC\.?|LLC|L\.L\.C\.|Ltd\.?|LTD\.?|Limited|LIMITED|LLP|L\.P\.|LP|PLC|plc|Corp\.?|CORP\.?|"
          r"Corporation|CORPORATION|S\.A\.U?|SA\.?|S\.p\.A\.|SpA|SPA|S\.a\.?\s?r\.l\.|S\.à\s?r\.l\.|SAS|S\.A\.S\.|SARL|SRL|S\.r\.l\.|S\.L\.U?\.?|SLU?|"
+         # French and Swiss French: one-person and simplified companies, partnerships, property companies
+         r"SASU|S\.A\.S\.U\.|EURL|E\.U\.R\.L\.|SNC|S\.N\.C\.|SCI|S\.C\.I\.|SCOP|SCP|SELARL|SELAS|Sàrl|SÀRL|"
+         # Spanish: labour companies, cooperatives, "y Cía."
+         r"S\.L\.L\.|SLL|S\.L\.N\.E\.|SLNE|S\.\s?Coop\.?(?:\s?And\.)?|Soc\.\s?Coop\.|S\.C\.P\.|S\.C\.|S\.R\.L\.|y\s+C[íi]a\.?|"
          r"B\.V\.|BV|N\.V\.|NV|C\.V\.|AB|Oy|ApS|A/S|AS|ASA|Sp\.\s?z\s?o\.o\.)")
 # "Nordwind Logistik GmbH", "Kranich Media GmbH", "BEISPIEL INTERIORS UG": up to five name words on one line, then a legal form
 _W = r"[\w&+'’-]*(?:\.[\w&+'’-]+)*"                      # dots only inside a word ("blog.de"), never at its end
 _NOT_FORM = r"(?!" + LEGAL + r"(?![\w-]))"                  # a name word is never itself a legal form
-_CAP = _NOT_FORM + r"[A-ZÄÖÜ0-9]" + _W
-_LOW = _NOT_FORM + r"[a-zäöü]" + _W
+UPPER = "A-ZÀ-ÖØ-Þ"                                          # with accented capitals: "Éditions", "Óptica", "Ñandú"
+LOWER = "a-zß-öø-ÿ"
+_CAP = _NOT_FORM + r"[" + UPPER + r"0-9]" + _W
+_LOW = _NOT_FORM + r"[" + LOWER + r"]" + _W
 COMPANY = re.compile(r"(?<![\w@.-])((?:" + _CAP + r"[ \t]+(?:&[ \t]+)?){0,4}(?:" + _LOW + r"[ \t]+)?(?:" + _CAP + "|" + _LOW +
                      r"))[ \t]*,?[ \t]+" + LEGAL + r"(?![\w-])")
-RISKY = {"AB", "SE", "SAS", "Oy", "BV", "NV", "AG", "SA", "SA.", "SL", "SLU", "LP", "AS", "SPA", "SpA"}             # short forms that are also ordinary words or model names
+RISKY = {"AB", "SE", "SAS", "Oy", "BV", "NV", "AG", "SA", "SA.", "SL", "SLU", "LP", "AS", "SPA", "SpA",             # short forms that are also ordinary words or model names
+         "SCI", "SNC", "SCP", "SC", "S.C.", "SLL", "SCOP"}
 LEADING = {"die", "der", "das", "den", "dem", "des", "the", "bei", "von", "vom", "für", "mit", "im", "in", "an", "am", "und", "and", "at",
            "by", "for", "with", "als", "zur", "zum", "a", "an", "of", "from", "seit", "since", "auch", "laut", "ein", "eine"}
-# lower-case words that end a sentence part before a company name; never inside one ("für", "am" and "of" can be)
-CUT = {"from", "at", "bei", "by", "with", "since", "seit", "laut", "via", "zu", "zur", "zum", "vs", "versus", "is", "ist", "was", "war"}
+# French and Spanish words before a company name, only when written in lower case: a capitalised article is often
+# part of the name ("La Poste", "El Corte Inglés", "Les Echos"), "la société Nordwind SAS" is "Nordwind SAS".
+LEADING_LOWER = {"le", "la", "les", "un", "une", "du", "chez", "avec", "pour", "par", "selon", "et", "à", "au", "aux",
+                 "el", "los", "las", "una", "del", "al", "con", "para", "por", "según", "y", "en", "de",
+                 "société", "entreprise", "agence", "cabinet", "groupe", "empresa", "sociedad", "compañía", "agencia", "grupo"}
+
+
+def _leading(w):
+    return w.lower() in LEADING or w in LEADING_LOWER
+# lower-case words that end a sentence part before a company name; never inside one ("für", "am" and "of" can be;
+# so can French/Spanish "de", "en", "et", "y": "Banco de Sabadell", "Asesores en Seguros SL")
+CUT = {"from", "at", "bei", "by", "with", "since", "seit", "laut", "via", "zu", "zur", "zum", "vs", "versus", "is", "ist", "was", "war",
+       "chez", "avec", "depuis", "selon", "est", "était", "desde", "según", "con", "es", "era", "fue"}
 SUFFIX = re.compile(r"[\s,]+" + LEGAL + r"(?:\s*\(haftungsbeschränkt\))?\s*$")
 ACRONYM = re.compile(r"^\s*\(([A-ZÄÖÜ]{2,6})\)")
 # words that are not a company name on their own
 GENERIC = {"agentur", "kommunikation", "gruppe", "group", "holding", "consulting", "solutions", "systems", "services",
            "media", "digital", "software", "technologies", "partners", "ventures", "management", "company", "firma",
-           "the", "die", "der", "das", "und", "and", "deutsche", "international", "berlin", "hamburg", "münchen", "köln"}
+           "the", "die", "der", "das", "und", "and", "deutsche", "international", "berlin", "hamburg", "münchen", "köln",
+           "groupe", "société", "conseil", "agence", "communication", "france", "paris", "lyon", "marseille", "genève",
+           "grupo", "empresa", "servicios", "consultores", "asociados", "comunicación", "españa", "madrid", "barcelona",
+           "et", "y", "de", "la", "le", "el"}
 
 
 def legal_form_spans(text):
@@ -54,10 +75,10 @@ def legal_form_spans(text):
                 a = text.index(w, a) + len(w)
             a = text.index(words[cut[-1] + 1], a)
             words = words[cut[-1] + 1:]
-        while len(words) > 1 and words[0].lower() in LEADING:      # "Die Nordwind GmbH" -> "Nordwind GmbH"
+        while len(words) > 1 and _leading(words[0]):                # "Die Nordwind GmbH" -> "Nordwind GmbH"
             a = text.index(words[1], a + len(words[0]))
             words.pop(0)
-        if words[0].lower() in LEADING or words[-1].lower() in LEADING or len(" ".join(words)) < 3:
+        if _leading(words[0]) or _leading(words[-1]) or len(" ".join(words)) < 3:
             continue                                               # "der gUG", "Betrieb der gUG": no name before the form
         form = text[m.end(1):m.end()].strip(" \t,")
         if form in RISKY and (any(w[0].islower() for w in words) or words[-1].isdigit()):
@@ -72,7 +93,9 @@ SURE = 0.9
 # Words right before a company name in CVs, bios, press and profiles. The capitalised words after them are proposed as
 # a company; the company check (orgcheck.py) decides. Persons and places the tagger already found are left alone.
 CUE_NOUNS = (r"Agentur|Firma|Unternehmen|Unternehmens|Startups?|Start-ups?|Beteiligungsunternehmens?|Plattform|Marke|Kunden?|"
-             r"agency|company|firm|startup|brand|client|platform|employer|Arbeitgeber")
+             r"agency|company|firm|startup|brand|client|platform|employer|Arbeitgeber|"
+             r"soci[ée]t[ée]|entreprise|agence|marque|cabinet|employeur|"
+             r"empresa|compañía|agencia|marca|despacho|consultora")
 CONTEXT = re.compile(
     r"(?:(?i:\b(?:work(?:s|ed|ing)?|employed|engineer|developer|consultant|intern(?:ship)?|role|position|job|career)\s+(?:at|for|with))"
     r"|(?i:\b(?:joined|joins|joining|left|leaving|leaves|acquired|acquires|founded|co-?founded|cofounded|launched))"
@@ -83,15 +106,37 @@ CONTEXT = re.compile(
     r"|\b(?:wechselt(?:e)?|kam|kommt|ging|geht)\s+(?:er\s+|sie\s+)?(?:\w+\s+){0,4}?(?:zu|von)"
     r"|\b(?:Gesellschafter(?:in)?|Gründer(?:in)?|Mitgründer(?:in)?|Mitinhaber(?:in)?|Inhaber(?:in)?|Geschäftsführer(?:in)?|"
     r"Partner(?:in)?|Vorstand|Beirat|Berater(?:in)?)\s+(?:\w+\s+){0,3}?(?:bei|von|für)"
+    # French: "travaille chez", "a rejoint", "fondatrice de", "directeur commercial chez"
+    r"|(?i:\b(?:travaill(?:e|es|ent|ait|é)|employée?|salariée?|stagiaire|stage|poste|en poste)\s+(?:chez|pour|à))"
+    r"|(?i:\b(?:a\s+rejoint|rejoint|rejoindra|a\s+quitté|quitte|a\s+fondé|fonde|a\s+cofondé|a\s+racheté|rachète))"
+    r"|(?i:\b(?:co-?)?(?:fondat(?:eur|rice)|fundador(?:a)?)\s+(?:de|del))"
+    r"|(?i:\b(?:fondat(?:eur|rice)|co-?fondat(?:eur|rice)|gérante?|président(?:e)?|directeur|directrice|associée?|"
+    r"responsable|consultante?|cheffe?)(?:\s+[\w&'-]+){0,3}?\s+(?:chez|de\s+la\s+société|@))"
+    # Spanish: "trabaja en", "se incorporó a", "fundadora de", "director comercial en"
+    r"|(?i:\b(?:trabaj(?:a|o|as|an|aba|ó)|emplead[oa]|becari[oa]|prácticas)\s+(?:en|para))"
+    r"|(?i:\b(?:se\s+(?:incorporó|unió|incorpora|une)\s+a|fichó\s+por|ficha\s+por|dejó|fundó|cofundó|adquirió))"
+    r"|(?i:\b(?:fundador(?:a)?|cofundador(?:a)?|socio|socia|gerente|director(?:a)?|consultor(?:a)?|responsable)"
+    r"(?:\s+[\w&'-]+){0,3}?\s+(?:en|@))"
     r"|\b(?:" + CUE_NOUNS + r")"
-    r")[ \t]+(?:(?i:a|an|the|der|die|das|den|dem|des|einer?|einem|eines)[ \t]+)?(?=[A-ZÄÖÜ0-9]|[a-zäöü]+[A-Z]|[a-z]{4})")
+    r")[ \t]+(?:(?:(?i:a|an|the|der|die|das|den|dem|des|einer?|einem|eines)|le|la|les|un|une|el|los|las|una|al)[ \t]+)?"
+    r"(?=[A-ZÀ-ÖØ-Þ0-9]|[a-zß-öø-ÿ]+[A-Z]|[a-z]{4})")
 CUE_START = re.compile(r"(?:" + CUE_NOUNS + r")\b")
-NAME_AFTER = re.compile(r"(?:[A-ZÄÖÜ0-9][\w&'’.-]*|[a-zäöü]+[A-Z][\w-]*|[a-zäöü][a-zäöü0-9-]{3,})(?:\s(?:&\s)?[A-ZÄÖÜ][\w&'’.-]*){0,3}")
+NAME_AFTER = re.compile(r"(?:[A-ZÀ-ÖØ-Þ0-9][\w&'’.-]*|[a-zß-öø-ÿ]+[A-Z][\w-]*|[a-zß-öø-ÿ][a-zß-öø-ÿ0-9-]{3,})"
+                        r"(?:\s(?:&\s)?[A-ZÀ-ÖØ-Þ][\w&'’.-]*){0,3}")
 NOT_NAMES = {"I", "He", "She", "We", "They", "It", "The", "A", "An", "This", "That", "My", "Our", "His", "Her", "Their",
              "Er", "Sie", "Es", "Wir", "Ich", "Der", "Die", "Das", "Den", "Dem", "Des", "Ein", "Eine", "Einer", "Mein",
              "Anfang", "Ende", "Mitte", "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September",
              "Oktober", "November", "Dezember", "January", "February", "March", "June", "July", "October", "December",
-             "Home", "Senior", "Junior", "Lead", "Head", "Chief", "Mr", "Mrs", "Ms", "Dr", "Herr", "Frau", "Prof"}
+             "Home", "Senior", "Junior", "Lead", "Head", "Chief", "Mr", "Mrs", "Ms", "Dr", "Herr", "Frau", "Prof",
+             # French
+             "Il", "Elle", "Ils", "Elles", "Nous", "Vous", "Je", "On", "Ce", "Cette", "Son", "Sa",
+             "Ses", "Notre", "Votre", "Leur", "Début", "Fin", "Janvier", "Février", "Avril", "Mai", "Juin", "Juillet",
+             "Août", "Septembre", "Octobre", "Novembre", "Décembre", "M", "Mme", "Mlle", "Monsieur", "Madame", "Directeur",
+             "Directrice", "Responsable", "Chef", "Cheffe",
+             # Spanish
+             "Él", "Ella", "Ellos", "Ellas", "Nosotros", "Yo", "Su", "Sus", "Nuestro", "Nuestra",
+             "Principios", "Finales", "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio", "Julio", "Agosto", "Septiembre",
+             "Octubre", "Noviembre", "Diciembre", "Sr", "Sra", "Don", "Doña", "Director", "Directora", "Gerente"}
 
 
 def context_company_spans(text, entities, common=None):

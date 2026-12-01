@@ -24,15 +24,21 @@ HERE = os.path.join(os.path.dirname(__file__), "model")
 WORD = re.compile(r"\w+", re.UNICODE)
 CUE_BEFORE = {"at", "bei", "von", "vom", "for", "für", "with", "mit", "by", "from", "of", "@", "joins", "joined", "founder",
               "gründer", "ceo", "cto", "partner", "inhaber", "geschäftsführer", "director", "employer", "arbeitgeber",
-              "kunde", "client", "customer", "acquired", "übernahm", "übernimmt", "verstärkt", "wechselt", "zu", "to"}
-NOT_BEFORE = {"in", "im", "nach", "near", "»", "›", "|", "#", "·"}
+              "kunde", "client", "customer", "acquired", "übernahm", "übernimmt", "verstärkt", "wechselt", "zu", "to",
+              # French and Spanish ("de" and "en" are left out: they come before almost anything)
+              "chez", "pour", "avec", "rejoint", "fondateur", "fondatrice", "gérant", "gérante", "société", "entreprise",
+              "racheté", "para", "con", "fundador", "fundadora", "socio", "socia", "gerente", "empresa", "cliente", "adquirió"}
+NOT_BEFORE = {"in", "im", "nach", "near", "»", "›", "|", "#", "·", "à", "au", "aux", "dans", "vers", "près", "desde", "hacia", "cerca"}
 LEGAL = {"gmbh", "ag", "ug", "kg", "se", "ltd", "inc", "llc", "plc", "corp", "corporation", "limited", "gbr", "ohg", "ev",
-         "co", "sa", "bv", "nv", "srl", "spa", "ab", "oy", "as", "gesellschaft", "group", "holding", "verlag", "bank"}
+         "co", "sa", "bv", "nv", "srl", "spa", "ab", "oy", "as", "gesellschaft", "group", "holding", "verlag", "bank",
+         "sarl", "sas", "sasu", "eurl", "snc", "sci", "scop", "selarl", "sàrl", "groupe", "banque",
+         "sl", "slu", "sll", "coop", "cía", "grupo", "banco"}
 
 
 # endings of ordinary nouns and job titles, not of names ("Allgemeinmedizin", "Wahlärztin", "Number")
 NOUNISH = ("medizin", "ärztin", "arzt", "ärzte", "ung", "heit", "keit", "ismus", "nummer", "number", "zeiten", "ierung",
-           "ologie", "ology", "tion", "ment", "ness", "ship", "ität", "ity", "ing", "ern", "chen", "isten", "erin", "eurin")
+           "ologie", "ology", "tion", "ment", "ness", "ship", "ität", "ity", "ing", "ern", "chen", "isten", "erin", "eurin",
+           "ción", "sión", "miento", "ería", "isme", "ismo")
 INNER = {"für", "lack", "and", "und", "the", "der", "die", "das", "is", "ist", "a"}
 
 

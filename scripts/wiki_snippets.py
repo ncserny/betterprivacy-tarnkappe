@@ -16,7 +16,13 @@ BUSINESS = re.compile(
     r"\b(GmbH|AG|Unternehmen|Firma|Konzern|Verlag|Agentur|Start-?up|gegründet|Gründer|Geschäftsführer|Hersteller|Marke|"
     r"Tochtergesellschaft|Anbieter|Plattform|Website|Online-|Zeitung|Zeitschrift|Magazin|Sender|Software|Blog|"
     r"company|founded|founder|startup|CEO|Inc\.|Ltd|corporation|acquired|subsidiary|brand|publisher|newspaper|magazine|"
-    r"website|platform|software|agency|retailer|manufacturer|launched|investor|venture)\b")
+    r"website|platform|software|agency|retailer|manufacturer|launched|investor|venture|"
+    # French
+    r"SARL|SAS|entreprise|société|fondée?|fondateur|fondatrice|PDG|directeur général|filiale|marque|éditeur|quotidien|"
+    r"hebdomadaire|magazine|chaîne|plateforme|site web|logiciel|agence|fabricant|racheté|investisseur|start-up|"
+    # Spanish
+    r"S\.L|S\.A|empresa|compañía|fundada?|fundador|fundadora|consejero delegado|filial|marca|editorial|periódico|diario|"
+    r"revista|cadena|plataforma|sitio web|agencia|fabricante|adquirió|inversor)\b")
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
