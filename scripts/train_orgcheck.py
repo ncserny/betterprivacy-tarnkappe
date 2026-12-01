@@ -1,6 +1,7 @@
 """Train the company check (tarnkappe/orgcheck.py) on company candidates from text the tagger was not trained on.
 
     python scripts/train_orgcheck.py data/wiki2_gliner2.jsonl data/company_pages.jsonl [model_dir]
+    (several files: join them with commas; French / Spanish dev data is added when the model has fr / es vectors)
     # writes <model_dir>/orgcheck.onnx (default tarnkappe/model)
 
 Candidates are the tagger's company detections at a low threshold. A candidate is positive when it overlaps a labelled
@@ -47,11 +48,14 @@ def main():
     chk = OrgCheck(model_dir)
     X, Y = [], []
     human = corpora.ewt("dev") + corpora.germeval("dev") + corpora.wnut("dev") + corpora.btc("dev")
+    for lang in [l for l in ("fr", "es") if l in det.vectors.langs]:
+        human += random.Random(5).sample(corpora.wikiner(lang, "dev"), 1500)
     for text, spans in human:
         for x, y in candidates(det, chk, text, spans):
             X.append(x); Y.append(y)
     n_h = len(X)
-    for line in open(sys.argv[1], encoding="utf-8"):
+    lines = [l for p in sys.argv[1].split(",") for l in open(p, encoding="utf-8")]
+    for line in lines:
         r = json.loads(line)
         text = r["text"]
         gold = [(a, b, l) for a, b, l, s in r["spans"] if l == "ORG" and s >= 0.8]
@@ -64,8 +68,11 @@ def main():
         for x, y in candidates(det, chk, text, gold, unsure):
             X.append(x); Y.append(y)
     n_w = len(X)
-    comp = [json.loads(l) for l in open(sys.argv[2], encoding="utf-8")]
-    for r in rng.sample(comp, min(2000, len(comp))):
+    comp = []
+    for p in sys.argv[2].split(","):
+        rows = [json.loads(l) for l in open(p, encoding="utf-8")]
+        comp += rng.sample(rows, min(2000, len(rows)))
+    for r in comp:
         for x, y in candidates(det, chk, r["text"], [tuple(s) for s in r["spans"]]):
             X.append(x); Y.append(y)
     X, Y = np.array(X, dtype=np.float32), np.array(Y)
