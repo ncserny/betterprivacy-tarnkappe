@@ -4,6 +4,7 @@ real test sets next to spaCy baselines, PII recall, the release bar, latency.
     python bench.py                              # add --spacy to also run the spaCy baselines
     python bench.py --testset eval/real_v1.txt   # score a hand-checked test set against the release bar
     python bench.py --gate                       # exit with an error if the release bar is not met
+    python bench.py --model data/model4          # a model in another folder (default: tarnkappe/model)
 """
 import collections
 import json
@@ -99,7 +100,7 @@ def release_bar(det, path):
 
 
 def main():
-    det = Detector(threads=1)
+    det = Detector(sys.argv[sys.argv.index("--model") + 1], threads=1) if "--model" in sys.argv else Detector(threads=1)
     testset = sys.argv[sys.argv.index("--testset") + 1] if "--testset" in sys.argv else challenge.DEFAULT
     if "--testset" in sys.argv:
         ok = release_bar(det, testset)

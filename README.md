@@ -286,6 +286,42 @@ Texts of any length are accepted. Internally a long text is processed in windows
 or sentence ends, so the model always sees inputs of the lengths it was trained on and memory use stays flat. Time
 grows in proportion to length. The HTTP API accepts up to 100,000 characters per text.
 
+## French and Spanish
+
+The patterns and rules in the package cover French and Spanish for France, French-speaking Switzerland, Belgium and
+Spain (see [What it detects](#what-it-detects)). The shipped tagger is still the English/German one. A tagger trained
+on all four languages is built from public data only by `scripts/build_four_languages.sh` into `data/model4/` and
+loaded with `Detector("data/model4")`. It is not yet the default: it would add 57 MB to the package (52 MB of word
+vectors for four languages, against 25 MB) and needs about 440 MB of memory instead of 310 MB.
+
+Results of the four-language tagger (`data/model4`, the shipped thresholds) next to the shipped model, on the same code:
+
+| Test | Shipped v0.7 tagger | Four-language tagger |
+| --- | --- | --- |
+| 60 real French/Spanish pages (888 items): items found | 89.6% | **96.7%** |
+| same: organisations / places / postcodes found | 77.2% / 86.7% / 89.8% | **90.2% / 99.4% / 96.6%** |
+| same: detections that are real PII (precision) | 68.7% (bar 85%: fail) | **86.4%** (pass) |
+| English/German challenge set: release bar | pass | pass (streets 90.6%, precision 92.1%) |
+| Strict F1, English web text / tweets / German news | 0.646 / 0.601 / 0.687 | 0.643 / 0.600 / 0.668 |
+| Strict F1, social media / German PUD | 0.440 / 0.694 | 0.466 / 0.702 |
+| Presidio PII found (English templates) | **97.4%** | 95.1% |
+| Persons in WikiNER French / Spanish test (strict F1) | – | 0.87 / 0.88 |
+| p50 latency, short text | 1.24 ms | 1.16 ms |
+
+How to read it:
+
+- The real French/Spanish pages (France 15, Romandy 14, Belgium 15, Spain 16: legal notices, team pages, directory
+  profiles, press, news) were collected and labelled for this test and never used for training. They hold real
+  personal data and are not in the repository (`eval/real_fres_v1.txt`, git-ignored). The labels were made with AI
+  assistance and a rule-by-rule check, not by a second human; some of the French/Spanish rules were written after
+  reading the same pages, so they favour these pages somewhat. Treat it as a first real test, not a final one.
+- The thresholds are the shipped model's. `scripts/tune_thresholds.py` on development data chose higher STREET, ORG and
+  LOCATION thresholds (kept as `thresholds.tuned.json`), which raised precision on the French/Spanish pages to 88.8%
+  but dropped streets on the challenge set to 87.5%. The shipped thresholds were picked after seeing both results.
+- English is slightly weaker on organisations than the shipped model (Presidio organisations 92% against 97%). The
+  shipped model was also trained on STOXX 600 / S&P 500 company names and English Wikipedia company excerpts, which
+  `build_four_languages.sh` does not rebuild; adding them is the obvious next step.
+
 ## Limits
 
 - **Organisations without a legal form** are often missed on real pages (88% found on business pages and 71% on political news in clean tests). Small startup and event brands with no context, and domain-style names ("example.fm"), are missed most; job-title fragments are sometimes marked as organisations.
