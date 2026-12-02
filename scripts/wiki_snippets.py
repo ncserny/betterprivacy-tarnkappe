@@ -27,6 +27,7 @@ BUSINESS = re.compile(
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("parquet"); ap.add_argument("out"); ap.add_argument("--n", type=int, default=5500)
+    ap.add_argument("--business", type=float, default=0.6, help="share of paragraphs about companies, media, web services")
     a = ap.parse_args()
     rng = random.Random(7)
     biz, other = [], []
@@ -38,9 +39,9 @@ if __name__ == "__main__":
                 if "|" in p or p.count("  ") > 3:
                     continue
                 (biz if len(BUSINESS.findall(p)) >= 2 else other).append(p)
-        if len(biz) > a.n * 3 and len(other) > a.n * 3:
+        if len(biz) > a.n * 3 and (len(other) > a.n * 3 or a.business >= 1):
             break
-    picked = rng.sample(biz, min(len(biz), int(a.n * 0.6)))
+    picked = rng.sample(biz, min(len(biz), int(a.n * a.business)))
     picked += rng.sample(other, min(len(other), a.n - len(picked)))
     rng.shuffle(picked)
     with open(a.out, "w", encoding="utf-8") as f:
