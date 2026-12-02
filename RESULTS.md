@@ -1,4 +1,4 @@
-# Results (v0.8.0)
+# Results (v0.8.1)
 
 Produced by `python bench.py --spacy` on 2 CPU cores, shipped int8 model + pattern layer, one thread.
 
@@ -274,6 +274,19 @@ Two changes were then made after looking at these errors (so the figures below a
 Company detections remain the weak point: on pages with few real companies most company hits are wrong. Persons, e-mail
 addresses, phone numbers and addresses are the reliable part of v0.3.0.
 
+## v0.8.1: half the memory
+
+Memory drops by 55%, and the four-language model now needs less memory than the two-language v0.7 (202 MB against
+310 MB), with no change in any result.
+
+The word-vector vocabulary (1.8 million words in four languages) was held in Python dicts, about 150 bytes a word, and
+the float16 vector tables were widened to float32 when loaded. The vocabulary is now kept as sorted 64-bit string
+hashes with their row numbers (12 bytes a word) and the tables stay float16 until a row is looked up. Memory after
+start-up goes from 442 MB to 202 MB (peak 226 MB), loading the vectors from 0.9 s to 0.5 s. The looked-up vectors are
+identical: on 207,558 tokens from Presidio, generated, WikiNER, EWT and GermEval texts no row id and no value differs,
+and every benchmark score is unchanged (the first/last-name split test draws new sentences on each run and moves by
+about 0.002 between runs).
+
 ## v0.8.0: French and Spanish
 
 The tagger is retrained on English, German, French and Spanish (`scripts/build_four_languages.sh`, public data only;
@@ -294,7 +307,7 @@ for phones. Thresholds are v0.7's. Same machine, same code, one thread:
 | Strict F1 EWT / WNUT / BTC / GermEval / PUD | 0.646 / 0.440 / 0.601 / 0.687 / 0.694 | 0.641 / 0.468 / 0.608 / 0.663 / 0.684 |
 | Persons found EWT / GermEval / WNUT / BTC | 96.2% / 96.5% / 83.9% / 82.2% | 96.4% / 96.2% / 85.1% / 83.5% |
 | WikiNER test strict F1, French / Spanish | – | 0.772 / 0.795 (persons 0.86 / 0.88) |
-| Memory after start-up | 310 MB | 440 MB |
+| Memory after start-up | 310 MB | 440 MB (v0.8.1: 200 MB) |
 
 The real French/Spanish pages are private (`eval/real_fres_v1.txt`, git-ignored) and were labelled with AI assistance
 and a rule-by-rule check; some rules were written after reading them. On the 3,087 English/German texts of the

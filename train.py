@@ -152,7 +152,7 @@ def main():
 
     t0 = time.time()
     vectors = Vectors(os.path.join(a.out, "vectors.npz"))
-    tables = [torch.from_numpy(t) for t in vectors.tables]
+    tables = [torch.from_numpy(t.astype(np.float32)) for t in vectors.tables]
     langs = tuple(a.langs or vectors.langs)
     romance = [l for l in ("fr", "es") if l in langs]
     informal = corpora.wnut("train") + corpora.btc("train")
