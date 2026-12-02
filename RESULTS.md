@@ -1,4 +1,4 @@
-# Results (v0.7.2)
+# Results (v0.8.0)
 
 Produced by `python bench.py --spacy` on 2 CPU cores, shipped int8 model + pattern layer, one thread.
 
@@ -9,7 +9,7 @@ How to read this:
 - **PII caught** counts an annotated item as found if any detection overlaps it. This is the number that matters for redaction.
 - Thresholds were tuned on development splits only. The EWT, GermEval, PUD, WNUT and BTC test numbers are clean.
 - The model was retrained with the Broad Twitter Corpus (training sections) and casing augmentation; its test section is held out.
-- The block below is v0.6.0 (retrained tagger and company check; see "v0.6: a tagger retrained for organisations"). Earlier notes: the v0.3 recipe plus page-like examples built from about 8,300 company names (see
+- v0.8.0 figures are in "v0.8.0: French and Spanish" below. The block below is v0.6.0 (retrained tagger and company check; see "v0.6: a tagger retrained for organisations"). Earlier notes: the v0.3 recipe plus page-like examples built from about 8,300 company names (see
   "v0.4: company detection"). It is run here with the default thresholds. Figures in the GLiNER
   comparison and in "First check on real scanned pages" further down were measured with the model before that retraining.
 - The phone and postcode rules were written after looking at misses on the Presidio set and on `eval/challenge_v1.txt`,
@@ -273,6 +273,39 @@ Two changes were then made after looking at these errors (so the figures below a
 
 Company detections remain the weak point: on pages with few real companies most company hits are wrong. Persons, e-mail
 addresses, phone numbers and addresses are the reliable part of v0.3.0.
+
+## v0.8.0: French and Spanish
+
+The tagger is retrained on English, German, French and Spanish (`scripts/build_four_languages.sh`, public data only;
+see the model card), and the rules cover France, French-speaking Switzerland, Belgium and Spain: phone formats,
+postcodes, legal forms, titles, surname-first names, a new `NATIONAL_ID` type (Spanish DNI/NIE, French NIR, Belgian
+national register number, Swiss AHV, each checksum-verified) and company registration numbers that are no longer taken
+for phones. Thresholds are v0.7's. Same machine, same code, one thread:
+
+| Test | v0.7 tagger | v0.8 |
+| --- | --- | --- |
+| 60 real FR/CH/BE/ES pages (888 items): all found | 89.6% | **96.8%** |
+| same: organisations / persons / places | 77.2% / 98.7% / 86.7% | 91.9% / 100% / 98.9% |
+| same: streets / phones / postcodes / e-mail | 96.7% / 98.4% / 89.8% / 100% | 96.7% / 98.4% / 94.9% / 100% |
+| same: precision | 68.7% | **87.1%** |
+| Challenge set (`eval/challenge_v1.txt`): all found / precision | 98.6% / 91.4% | 98.4% / 90.7% |
+| Presidio: all found / precision | 97.4% / 96.4% | 95.4% / 94.7% |
+| Presidio organisations | 97.0% | 92.6% |
+| Strict F1 EWT / WNUT / BTC / GermEval / PUD | 0.646 / 0.440 / 0.601 / 0.687 / 0.694 | 0.641 / 0.468 / 0.608 / 0.663 / 0.684 |
+| Persons found EWT / GermEval / WNUT / BTC | 96.2% / 96.5% / 83.9% / 82.2% | 96.4% / 96.2% / 85.1% / 83.5% |
+| WikiNER test strict F1, French / Spanish | – | 0.772 / 0.795 (persons 0.86 / 0.88) |
+| Memory after start-up | 310 MB | 440 MB |
+
+The real French/Spanish pages are private (`eval/real_fres_v1.txt`, git-ignored) and were labelled with AI assistance
+and a rule-by-rule check; some rules were written after reading them. On the 3,087 English/German texts of the
+challenge set and generated test sentences, the v0.8 rules leave every redacted span unchanged (9 person names split
+differently into first and last name). The private English/German scan snippets, the Wikipedia company excerpts and
+the European phone CSV were not available for this release and have not been re-run.
+
+Organisation misses in English: of the Presidio organisations v0.7 found and v0.8 does not, all 7 are invented
+start-up names without a legal form in e-mail signatures ("Paxata", "Caspio", "Flightaware"). Using v0.7's company
+check with the v0.8 tagger gives the same 92.6%, so the cause is the tagger. A first four-language build without the
+stock-index names and business paragraphs had 91.9%.
 
 ## v0.7.2: legal-form names stop at "from" and "bei"
 

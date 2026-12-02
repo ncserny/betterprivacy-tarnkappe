@@ -4,7 +4,7 @@
 [![Code: Apache 2.0](https://img.shields.io/badge/code-Apache%202.0-blue)](LICENSE)
 [![Weights: CC BY-SA 4.0](https://img.shields.io/badge/weights-CC%20BY--SA%204.0-lightgrey)](https://creativecommons.org/licenses/by-sa/4.0/)
 
-Find and mask personal data (PII) in German and English text for GDPR (DSGVO) work: fast, small, on a plain CPU.
+Find and mask personal data (PII) in German, English, French and Spanish text for GDPR (DSGVO / RGPD) work: fast, small, on a plain CPU.
 Built for [BetterPrivacy](https://betterprivacy.me). The model is also on Hugging Face:
 **[huggingface.co/ndrcsr/tarnkappe](https://huggingface.co/ndrcsr/tarnkappe)**.
 
@@ -16,12 +16,12 @@ Built for [BetterPrivacy](https://betterprivacy.me). The model is also on Huggin
 data in a text so it can be flagged or hidden.
 
 - **Fast:** about 1.5 ms per short text on one CPU core. No GPU.
-- **Small:** 5 MB model plus 25 MB of word vectors. Three runtime dependencies (`numpy`, `onnxruntime`, `phonenumbers`).
+- **Small:** 5 MB model plus 52 MB of word vectors for four languages. Three runtime dependencies (`numpy`, `onnxruntime`, `phonenumbers`).
 - **Private:** runs locally; text is processed in memory and never logged or stored.
 - **Open:** code, weights, training script and benchmark are all in this repository.
 
-> **Status: v0.7.2.** Meets its [release bar](#release-bar) for persons and organisations on the largest clean test
-> of real web pages; weaker on informal text. Read [Limits](#limits) before relying on it.
+> **Status: v0.8.0.** Adds French and Spanish. Meets its [release bar](#release-bar) on 60 real French and Spanish
+> pages and on the English/German challenge set; weaker on informal text. Read [Limits](#limits) before relying on it.
 
 ## What it detects
 
@@ -38,10 +38,9 @@ data in a text so it can be flagged or hidden.
 | `IP_ADDRESS` | pattern (IPv4) | 192.168.0.12 |
 | `NATIONAL_ID` | pattern + check digit or letter: Spanish DNI/NIE, French NIR, Belgian national register number, Swiss AHV | 12345678Z, 756.1234.5678.97 |
 
-The patterns and rules also cover French and Spanish (France, French-speaking Switzerland, Belgium, Spain): phone
-formats, postcodes, legal forms (SARL, Sàrl, SRL, ASBL, S.L. …), titles, surname-first names and company registration
-numbers, which are kept from being read as phone numbers. A tagger trained on French and Spanish as well is built by
-`scripts/build_four_languages.sh`; see [French and Spanish](#french-and-spanish).
+Since v0.8 the tagger and the rules also cover French and Spanish (France, French-speaking Switzerland, Belgium,
+Spain): phone formats, postcodes, legal forms (SARL, Sàrl, SRL, ASBL, S.L. …), titles, surname-first names and company
+registration numbers, which are kept from being read as phone numbers. See [French and Spanish](#french-and-spanish).
 
 ## Quick start
 
@@ -49,7 +48,7 @@ numbers, which are kept from being read as phone numbers. A tagger trained on Fr
 pip install "git+https://github.com/ncserny/betterprivacy-tarnkappe"
 ```
 
-The model files come with the package (about 30 MB). For the HTTP API add the extra:
+The model files come with the package (about 60 MB). For the HTTP API add the extra:
 `pip install "tarnkappe[api] @ git+https://github.com/ncserny/betterprivacy-tarnkappe"`.
 
 ### In Python
@@ -72,7 +71,7 @@ detector.redact("Call Thomas Weber on +49 30 1234567")
 `tarnkappe/model/thresholds.json`, tuned to favour finding PII over avoiding false alarms. Pass `min_score` (0 to 1) to use one
 threshold for all types: higher flags less, lower flags more. With `split_names=False` people are returned as one `PERSON` entity.
 
-National phone formats are recognised for Germany, Austria, Switzerland, the UK and the US by default
+National phone formats are recognised for Germany, Austria, Switzerland, the UK, the US, France, Spain and Belgium by default
 (`Detector(phone_regions=("DE", "FR", ...))` changes that); international `+..` numbers always are.
 
 ### As an HTTP API
@@ -152,27 +151,31 @@ Pattern and rule hits win over model hits where they overlap. Background and des
 
 ## Accuracy and speed
 
-Measured with `python bench.py --spacy` on 2 CPU cores, one thread, shipped int8 model. Full output and notes: [RESULTS.md](RESULTS.md).
+Measured with `python bench.py`, one thread, shipped int8 model. Full output and notes: [RESULTS.md](RESULTS.md).
+Rows marked v0.7 use test data that is not in this repository and were not re-run for v0.8.
 
 **Share of personal data found** (an item counts as found if any detection overlaps it):
 
 | Test | Found | Clean test? |
 | --- | --- | --- |
-| Persons in English web text (UNER EWT test) | 96.2% | yes |
-| Persons in German Wikipedia/news (GermEval 2014 test) | 96.5% | yes |
-| Persons in tweets (Broad Twitter Corpus test) | 82.2% | yes |
-| Persons in social-media text (WNUT 2017 test) | 83.9% | yes |
-| All PII in Microsoft Presidio sentences, templates unseen in training | 97.5% (96.3% of detections are real) | not for phones and postcodes |
-| Companies in English Wikipedia articles about companies (109, companies never seen in training) | 82.6% | yes |
-| European phone numbers in 40 countries, 20 formats (1,000 synthetic test sentences) | 99.2% (no false phone hits) | yes |
-| All PII in the hand-written challenge set (`eval/challenge_v1.txt`) | 98.6% (90.8% of detections are real) | not for phones and postcodes |
+| Persons in English web text (UNER EWT test) | 96.4% | yes |
+| Persons in German Wikipedia/news (GermEval 2014 test) | 96.2% | yes |
+| Persons in tweets (Broad Twitter Corpus test) | 83.5% | yes |
+| Persons in social-media text (WNUT 2017 test) | 85.1% | yes |
+| All PII in Microsoft Presidio sentences, templates unseen in training | 95.4% (94.7% of detections are real) | not for phones and postcodes |
+| All PII on 60 real French, Swiss, Belgian and Spanish pages (888 items) | 96.8% (87.1% of detections are real) | partly (see [French and Spanish](#french-and-spanish)) |
+| All PII in the hand-written challenge set (`eval/challenge_v1.txt`) | 98.4% (90.7% of detections are real) | not for phones and postcodes |
+| v0.7: companies in English Wikipedia articles about companies (109, companies never seen in training) | 82.6% | yes |
+| v0.7: European phone numbers in 40 countries, 20 formats (1,000 synthetic test sentences) | 99.2% (no false phone hits) | yes |
 
-On the Presidio set: email, IBAN and IP 100%, person 100%, organisation 97%, credit card 97%, city/country 95%,
-street address 94%, phone 88%, postcode 78%. v0.5 widened the phone and postcode rules after looking at Presidio
+On the Presidio set: email, IBAN and IP 100%, person 99%, street address 95%, organisation 93%, credit card 97%,
+city/country 92%, phone 88%, postcode 85%. v0.7 found more organisations there (97%; see
+[French and Spanish](#french-and-spanish)). v0.5 widened the phone and postcode rules after looking at Presidio
 misses (v0.4: phone 63%, postcode 33%), so these two figures are not clean. The European phone test is: the rules were
 tuned on its training split, and the 99.2% is from its held-out test split (v0.4: 89.0%).
 
-**On real scanned web pages** (`pages` profile, each scan processed with `detect_scan` and the scanned person's name):
+**On real scanned web pages** (`pages` profile, each scan processed with `detect_scan` and the scanned person's name).
+These snippets are private and were labelled up to v0.7; v0.8 has not been measured on them yet:
 
 | | Persons found | Person detections correct | Organisations found | Organisation detections correct |
 | --- | --- | --- | --- | --- |
@@ -244,10 +247,10 @@ text: with the `pages` profile only about 57 to 60% of persons in tweets are fou
 
 | Speed and size | |
 | --- | --- |
-| Short text (16 tokens) | 1.5 ms median, 4.1 ms at p99 |
-| Throughput per core | about 600 texts per second |
-| Long pages | about 14,000 tokens per second: 44 ms for 650 tokens, 1.1 s for 15,000 tokens (66,000 characters) |
-| Memory, start-up | about 270 MB, 1 s |
+| Short text (17 tokens) | 1.2 ms median, 4.3 ms at p99 (v0.8 on a laptop; v0.7 measured 1.5 ms on 2 server cores) |
+| Throughput per core | about 700 texts per second |
+| Long pages | about 12,000 to 14,000 tokens per second: 73 ms for 1,070 tokens |
+| Memory, start-up | about 440 MB (v0.7: 310 MB), under 1 s |
 
 ## How it is checked by hand
 
@@ -271,6 +274,10 @@ These hand labels are used for testing, not for training.
 before it is called production-ready: persons found 95%, email and IBAN 99%, phone 95%, street and postcode 90%,
 location 85%, organisation 80%, and at least 85% of detections real.
 
+Status for v0.8: **met on 60 real French, Swiss, Belgian and Spanish pages** (888 items, 96.8% found, 87.1% of
+detections real; see [French and Spanish](#french-and-spanish)) and on the English/German challenge set. The private
+English/German scan snippets below have not been re-run with v0.8.
+
 Status for v0.7: **met for persons and organisations on the largest clean test.** On 45 snippets from five new
 consenting people's scans, never used for tuning (141 organisations, 60 persons), v0.7 finds 87.9% of organisations
 (bar 80%; 95% range about 83–93%) with 89.9% of its organisation detections correct (bar 85%), and 100% of persons
@@ -288,15 +295,13 @@ grows in proportion to length. The HTTP API accepts up to 100,000 characters per
 
 ## French and Spanish
 
-The patterns and rules in the package cover French and Spanish for France, French-speaking Switzerland, Belgium and
-Spain (see [What it detects](#what-it-detects)). The shipped tagger is still the English/German one. A tagger trained
-on all four languages is built from public data only by `scripts/build_four_languages.sh` into `data/model4/` and
-loaded with `Detector("data/model4")`. It is not yet the default: it would add 57 MB to the package (52 MB of word
-vectors for four languages, against 25 MB) and needs about 440 MB of memory instead of 310 MB.
+Since v0.8 the shipped tagger is trained on English, German, French and Spanish, and the patterns and rules cover
+France, French-speaking Switzerland, Belgium and Spain (see [What it detects](#what-it-detects)). It is built from
+public data only by `scripts/build_four_languages.sh`. The word vectors for four languages make the package about
+30 MB larger (52 MB of vectors, against 25 MB) and memory goes from about 310 MB to 440 MB. If you need the smaller
+English/German model, install v0.7.2: `pip install "git+https://github.com/ncserny/betterprivacy-tarnkappe@v0.7.2"`.
 
-Results of the four-language tagger (`data/model4`, the shipped thresholds) next to the shipped model, on the same code:
-
-| Test | Shipped v0.7 tagger | Four-language tagger |
+| Test | v0.7 (English/German tagger, v0.8 rules) | v0.8 |
 | --- | --- | --- |
 | 60 real French/Spanish pages (888 items): items found | 89.6% | **96.8%** |
 | same: organisations / places / postcodes found | 77.2% / 86.7% / 89.8% | **91.9% / 98.9% / 94.9%** |
@@ -306,7 +311,6 @@ Results of the four-language tagger (`data/model4`, the shipped thresholds) next
 | Strict F1, social media / German PUD | 0.440 / 0.694 | 0.468 / 0.684 |
 | Presidio PII found (English templates) | **97.4%** | 95.4% |
 | Persons in WikiNER French / Spanish test (strict F1) | – | 0.86 / 0.88 |
-| p50 latency, short text | 1.24 ms | 0.97 ms |
 
 How to read it:
 
@@ -315,20 +319,21 @@ How to read it:
   personal data and are not in the repository (`eval/real_fres_v1.txt`, git-ignored). The labels were made with AI
   assistance and a rule-by-rule check, not by a second human; some of the French/Spanish rules were written after
   reading the same pages, so they favour these pages somewhat. Treat it as a first real test, not a final one.
-- The thresholds are the shipped model's. `scripts/tune_thresholds.py` on development data chose higher STREET, ORG and
-  LOCATION thresholds (kept as `thresholds.tuned.json`), which raised precision on the French/Spanish pages to 88.8%
-  but dropped streets on the challenge set to 87.5%. The shipped thresholds were picked after seeing both results.
-- English is slightly weaker on organisations than the shipped model (Presidio organisations 92.6% against 97.0%).
-  The difference is 7 invented start-up names without a legal form in e-mail signatures ("Caspio", "Flightaware");
-  the company check is not the cause (the shipped one gives the same result). Training on the stock-index company
-  names and more Wikipedia company paragraphs, which `build_four_languages.sh` now includes, moved it from 91.9% to
-  92.6%. German news is 0.02 to 0.03 lower in strict F1.
+- The thresholds are v0.7's. `scripts/tune_thresholds.py` on development data chose higher STREET, ORG and LOCATION
+  thresholds, which raised precision on the French/Spanish pages to 88.8% but dropped streets on the challenge set to
+  87.5%. v0.7's thresholds were kept after seeing both results.
+- English is slightly weaker on organisations than v0.7 (Presidio organisations 92.6% against 97.0%). The difference
+  is 7 invented start-up names without a legal form in e-mail signatures ("Caspio", "Flightaware"); the company check
+  is not the cause. Training on stock-index company names and more Wikipedia company paragraphs moved it from 91.9% to
+  92.6%. German news is 0.02 to 0.03 lower in strict F1. The private English/German scan snippets in
+  [Accuracy and speed](#accuracy-and-speed) have not been re-run with v0.8.
 
 ## Limits
 
 - **Organisations without a legal form** are often missed on real pages (88% found on business pages and 71% on political news in clean tests). Small startup and event brands with no context, and domain-style names ("example.fm"), are missed most; job-title fragments are sometimes marked as organisations.
 - **Weaker on informal text.** On social-media text it finds about 83 to 85% of persons and under half of its person detections there are right; GLiNER2-PII finds about 96% with a similar error rate.
-- **English and German only.**
+- **Four languages.** English, German, French and Spanish (France, Romandy, Belgium, Spain). Dutch, Italian and other
+  languages are not trained; Belgian Dutch-language pages and Swiss German pages get only the German or the pattern rules.
 - **Weak spots:** nicknames and lower-case names in social-media text, phone numbers from countries outside the configured regions when no word like "Tel." or "contact" stands next to them, postcodes in free text without an address around them.
 - **More false alarms than v0.2,** by design: the thresholds trade precision for recall.
 - **It will miss things.** Treat it as a data-minimisation aid, not as a guarantee of anonymisation or of legal compliance.
@@ -345,7 +350,16 @@ python bench.py                   # samples, accuracy, PII recall, release bar, 
 python -m pytest tests
 ```
 
-The shipped model was trained with teacher-labelled Wikipedia text on top (about three hours on 2 CPU cores in all):
+The shipped v0.8 model is built from public data only by one script (several hours on a laptop CPU; the teacher
+labelling is most of it). It writes `data/model4/`; copy the model files from there into `tarnkappe/model/`.
+
+```bash
+pip install gliner2 transformers pyarrow huggingface_hub spacy scikit-learn skl2onnx
+bash scripts/fetch_data.sh                 # adds WikiNER and MultiCoNER for French and Spanish
+bash scripts/build_four_languages.sh
+```
+
+Up to v0.7 the model covered English and German and was trained like this (about three hours on 2 CPU cores in all):
 
 ```bash
 pip install gliner2 pyarrow huggingface_hub
@@ -394,6 +408,7 @@ for testing. `wiki2_gliner2.jsonl` is a second, smaller set of Wikipedia paragra
 | `scripts/compare_gliner.py` | Tarnkappe next to GLiNER and GLiNER2-PII on the same texts |
 | `scripts/company_examples.py` | Page-like training and held-out test examples from a list of company names |
 | `scripts/brand_examples.py` | v0.6 sentences with organisation names without a legal form in running text |
+| `scripts/build_four_languages.sh` | v0.8: builds the English/German/French/Spanish model from public data |
 | `scripts/eval_wikico.py`, `scripts/eval_phone_csv.py` | Recall on Wikipedia company excerpts and on a phone-number CSV (data not in the repository) |
 | `scripts/build_org_lexicon.py`, `scripts/train_orgcheck.py` | Word statistics and training for the company check |
 | `scripts/eval_company_test.py` | Scores a model on held-out company names |

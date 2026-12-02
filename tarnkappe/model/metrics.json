@@ -1,182 +1,386 @@
 {
   "ewt_test (English web text)": {
     "PERSON": {
-      "precision": 0.7888,
-      "recall": 0.7817,
-      "f1": 0.7852,
+      "precision": 0.8112,
+      "recall": 0.804,
+      "f1": 0.8076,
       "support": 449
     },
     "ORG": {
-      "precision": 0.6245,
-      "recall": 0.4596,
-      "f1": 0.5295,
+      "precision": 0.5347,
+      "recall": 0.4068,
+      "f1": 0.4621,
       "support": 322
     },
     "LOCATION": {
-      "precision": 0.7539,
-      "recall": 0.7634,
-      "f1": 0.7586,
+      "precision": 0.7219,
+      "recall": 0.7287,
+      "f1": 0.7253,
       "support": 317
     },
     "micro": {
-      "precision": 0.7388,
-      "recall": 0.6811,
-      "f1": 0.7088,
+      "precision": 0.7158,
+      "recall": 0.6645,
+      "f1": 0.6892,
       "support": 1088
     }
   },
   "germeval_test (German Wikipedia/news)": {
     "PERSON": {
-      "precision": 0.8393,
-      "recall": 0.8096,
-      "f1": 0.8242,
+      "precision": 0.822,
+      "recall": 0.7858,
+      "f1": 0.8035,
       "support": 1639
     },
     "ORG": {
-      "precision": 0.6765,
-      "recall": 0.5583,
-      "f1": 0.6117,
+      "precision": 0.6691,
+      "recall": 0.5574,
+      "f1": 0.6082,
       "support": 1150
     },
     "LOCATION": {
-      "precision": 0.7882,
-      "recall": 0.7614,
-      "f1": 0.7746,
+      "precision": 0.7863,
+      "recall": 0.7397,
+      "f1": 0.7623,
       "support": 1706
     },
     "micro": {
-      "precision": 0.7822,
-      "recall": 0.727,
-      "f1": 0.7536,
+      "precision": 0.7726,
+      "recall": 0.7099,
+      "f1": 0.7399,
       "support": 4495
     }
   },
   "pud_de (German news/Wikipedia)": {
     "PERSON": {
-      "precision": 0.7868,
-      "recall": 0.7679,
-      "f1": 0.7772,
+      "precision": 0.8,
+      "recall": 0.7656,
+      "f1": 0.7824,
       "support": 418
     },
     "ORG": {
-      "precision": 0.6825,
-      "recall": 0.4479,
-      "f1": 0.5409,
+      "precision": 0.6288,
+      "recall": 0.4323,
+      "f1": 0.5123,
       "support": 192
     },
     "LOCATION": {
-      "precision": 0.7523,
-      "recall": 0.7786,
-      "f1": 0.7652,
+      "precision": 0.7722,
+      "recall": 0.7506,
+      "f1": 0.7612,
       "support": 429
     },
     "micro": {
-      "precision": 0.7577,
-      "recall": 0.7132,
-      "f1": 0.7348,
+      "precision": 0.764,
+      "recall": 0.6978,
+      "f1": 0.7294,
       "support": 1039
     }
   },
   "wnut17_test (social media)": {
     "PERSON": {
-      "precision": 0.6302,
-      "recall": 0.4569,
-      "f1": 0.5297,
+      "precision": 0.6592,
+      "recall": 0.4825,
+      "f1": 0.5572,
       "support": 429
     },
     "ORG": {
-      "precision": 0.461,
-      "recall": 0.2814,
-      "f1": 0.3495,
+      "precision": 0.4454,
+      "recall": 0.2294,
+      "f1": 0.3029,
       "support": 231
     },
     "LOCATION": {
-      "precision": 0.6048,
-      "recall": 0.5,
-      "f1": 0.5474,
+      "precision": 0.6066,
+      "recall": 0.4933,
+      "f1": 0.5441,
       "support": 150
     },
     "micro": {
-      "precision": 0.5833,
-      "recall": 0.4148,
-      "f1": 0.4848,
+      "precision": 0.6018,
+      "recall": 0.4123,
+      "f1": 0.4894,
       "support": 810
     }
   },
   "btc_test (tweets)": {
     "PERSON": {
-      "precision": 0.7684,
-      "recall": 0.3645,
-      "f1": 0.4945,
+      "precision": 0.7831,
+      "recall": 0.3358,
+      "f1": 0.4701,
       "support": 1602
     },
     "ORG": {
-      "precision": 0.5341,
-      "recall": 0.3068,
-      "f1": 0.3897,
+      "precision": 0.5063,
+      "recall": 0.2538,
+      "f1": 0.3381,
       "support": 792
     },
     "LOCATION": {
-      "precision": 0.7056,
-      "recall": 0.5216,
-      "f1": 0.5998,
+      "precision": 0.6876,
+      "recall": 0.5083,
+      "f1": 0.5845,
       "support": 602
     },
     "micro": {
-      "precision": 0.6873,
-      "recall": 0.3808,
-      "f1": 0.4901,
+      "precision": 0.6835,
+      "recall": 0.3488,
+      "f1": 0.4619,
       "support": 2996
     }
   },
   "synthetic_new_phrasing (PII templates)": {
     "PERSON": {
-      "precision": 0.9282,
-      "recall": 0.9282,
-      "f1": 0.9282,
+      "precision": 0.944,
+      "recall": 0.9263,
+      "f1": 0.9351,
       "support": 1602
     },
     "ORG": {
-      "precision": 0.8955,
-      "recall": 0.8493,
-      "f1": 0.8718,
+      "precision": 0.9077,
+      "recall": 0.8983,
+      "f1": 0.903,
       "support": 1937
     },
     "LOCATION": {
-      "precision": 0.8611,
-      "recall": 0.9478,
-      "f1": 0.9024,
+      "precision": 0.8939,
+      "recall": 0.9308,
+      "f1": 0.912,
       "support": 824
     },
     "STREET": {
-      "precision": 0.9383,
-      "recall": 0.9249,
-      "f1": 0.9315,
+      "precision": 0.943,
+      "recall": 0.9463,
+      "f1": 0.9446,
       "support": 559
     },
     "ZIP": {
-      "precision": 0.9853,
-      "recall": 0.9926,
-      "f1": 0.9889,
+      "precision": 0.9926,
+      "recall": 0.9963,
+      "f1": 0.9945,
       "support": 270
     },
     "EMAIL": {
-      "precision": 0.9421,
-      "recall": 0.9531,
-      "f1": 0.9476,
+      "precision": 0.9767,
+      "recall": 0.9844,
+      "f1": 0.9805,
       "support": 256
     },
     "PHONE": {
-      "precision": 0.9213,
-      "recall": 0.8739,
-      "f1": 0.897,
+      "precision": 0.9442,
+      "recall": 0.8721,
+      "f1": 0.9067,
       "support": 563
     },
     "micro": {
-      "precision": 0.9114,
-      "recall": 0.904,
-      "f1": 0.9077,
+      "precision": 0.9287,
+      "recall": 0.9203,
+      "f1": 0.9245,
       "support": 6011
+    }
+  },
+  "wikiner_fr_test (silver, Wikipedia)": {
+    "PERSON": {
+      "precision": 0.8468,
+      "recall": 0.8829,
+      "f1": 0.8645,
+      "support": 1597
+    },
+    "ORG": {
+      "precision": 0.6623,
+      "recall": 0.659,
+      "f1": 0.6606,
+      "support": 610
+    },
+    "LOCATION": {
+      "precision": 0.7331,
+      "recall": 0.7478,
+      "f1": 0.7404,
+      "support": 2645
+    },
+    "micro": {
+      "precision": 0.7626,
+      "recall": 0.7811,
+      "f1": 0.7717,
+      "support": 4852
+    }
+  },
+  "multiconer_fr_dev (gold, lower-case)": {
+    "PERSON": {
+      "precision": 0.7952,
+      "recall": 0.8282,
+      "f1": 0.8114,
+      "support": 483
+    },
+    "ORG": {
+      "precision": 0.4667,
+      "recall": 0.3949,
+      "f1": 0.4278,
+      "support": 195
+    },
+    "LOCATION": {
+      "precision": 0.5088,
+      "recall": 0.6845,
+      "f1": 0.5838,
+      "support": 168
+    },
+    "micro": {
+      "precision": 0.6622,
+      "recall": 0.6998,
+      "f1": 0.6805,
+      "support": 846
+    }
+  },
+  "synthetic_fr (PII templates)": {
+    "PERSON": {
+      "precision": 0.9677,
+      "recall": 0.9785,
+      "f1": 0.9731,
+      "support": 1349
+    },
+    "ORG": {
+      "precision": 0.9037,
+      "recall": 0.9418,
+      "f1": 0.9223,
+      "support": 498
+    },
+    "LOCATION": {
+      "precision": 0.9556,
+      "recall": 0.9543,
+      "f1": 0.955,
+      "support": 722
+    },
+    "STREET": {
+      "precision": 0.9444,
+      "recall": 0.9629,
+      "f1": 0.9536,
+      "support": 512
+    },
+    "ZIP": {
+      "precision": 0.9937,
+      "recall": 0.9906,
+      "f1": 0.9922,
+      "support": 320
+    },
+    "EMAIL": {
+      "precision": 0.9468,
+      "recall": 0.95,
+      "f1": 0.9484,
+      "support": 300
+    },
+    "PHONE": {
+      "precision": 0.8629,
+      "recall": 0.935,
+      "f1": 0.8975,
+      "support": 323
+    },
+    "micro": {
+      "precision": 0.946,
+      "recall": 0.963,
+      "f1": 0.9544,
+      "support": 4024
+    }
+  },
+  "wikiner_es_test (silver, Wikipedia)": {
+    "PERSON": {
+      "precision": 0.8749,
+      "recall": 0.8786,
+      "f1": 0.8767,
+      "support": 1688
+    },
+    "ORG": {
+      "precision": 0.5957,
+      "recall": 0.613,
+      "f1": 0.6042,
+      "support": 584
+    },
+    "LOCATION": {
+      "precision": 0.7736,
+      "recall": 0.8006,
+      "f1": 0.7869,
+      "support": 2809
+    },
+    "micro": {
+      "precision": 0.7861,
+      "recall": 0.805,
+      "f1": 0.7954,
+      "support": 5081
+    }
+  },
+  "multiconer_es_dev (gold, lower-case)": {
+    "PERSON": {
+      "precision": 0.7808,
+      "recall": 0.8462,
+      "f1": 0.8122,
+      "support": 442
+    },
+    "ORG": {
+      "precision": 0.5827,
+      "recall": 0.3795,
+      "f1": 0.4596,
+      "support": 195
+    },
+    "LOCATION": {
+      "precision": 0.545,
+      "recall": 0.6264,
+      "f1": 0.5829,
+      "support": 174
+    },
+    "micro": {
+      "precision": 0.6911,
+      "recall": 0.6868,
+      "f1": 0.6889,
+      "support": 811
+    }
+  },
+  "synthetic_es (PII templates)": {
+    "PERSON": {
+      "precision": 0.9461,
+      "recall": 0.9368,
+      "f1": 0.9414,
+      "support": 1629
+    },
+    "ORG": {
+      "precision": 0.7034,
+      "recall": 0.8628,
+      "f1": 0.775,
+      "support": 1006
+    },
+    "LOCATION": {
+      "precision": 0.952,
+      "recall": 0.8152,
+      "f1": 0.8783,
+      "support": 633
+    },
+    "STREET": {
+      "precision": 0.9898,
+      "recall": 0.9979,
+      "f1": 0.9939,
+      "support": 487
+    },
+    "ZIP": {
+      "precision": 0.9898,
+      "recall": 0.9766,
+      "f1": 0.9832,
+      "support": 599
+    },
+    "EMAIL": {
+      "precision": 1.0,
+      "recall": 1.0,
+      "f1": 1.0,
+      "support": 217
+    },
+    "PHONE": {
+      "precision": 0.981,
+      "recall": 0.9961,
+      "f1": 0.9885,
+      "support": 259
+    },
+    "micro": {
+      "precision": 0.9,
+      "recall": 0.9226,
+      "f1": 0.9112,
+      "support": 4830
     }
   }
 }
