@@ -36,29 +36,44 @@ def _char_id(c):
 
 
 class Vectors:
-    """Frozen pretrained word vectors, one table per language (see scripts/export_vectors.py)."""
+    """Frozen pretrained word vectors, one table per language (see scripts/export_vectors.py).
+
+    About 1.8 million words point into the tables. They are kept as sorted 64-bit string hashes next to their row
+    numbers (12 bytes a word) instead of a Python dict (about 150 bytes a word), and the tables stay float16 as stored.
+    Python's string hash is only stable within one process, which is all the lookup needs. A collision between two
+    64-bit hashes is so unlikely that it is ignored.
+    """
 
     def __init__(self, path=DEFAULT_VECTORS):
         z = np.load(path)
         self.langs = z["langs"].tobytes().decode("utf-8").split(",") if "langs" in z.files else list(LEGACY_LANGS)
-        self.tables, self.index = [], []
+        self.tables, self.keys, self.rows = [], [], []
         for lang in self.langs:
             words = z[f"{lang}_words"].tobytes().decode("utf-8").split("\n")
-            self.index.append(dict(zip(words, z[f"{lang}_rows"].tolist())))
-            self.tables.append(z[f"{lang}_table"].astype(np.float32))
+            keys = np.fromiter(map(hash, words), dtype=np.int64, count=len(words))
+            del words
+            order = np.argsort(keys)
+            self.keys.append(keys[order])
+            self.rows.append(z[f"{lang}_rows"].astype(np.int32)[order])
+            self.tables.append(z[f"{lang}_table"])          # float16; rows are cast to float32 when looked up
         self.dim = sum(t.shape[1] for t in self.tables)
 
     def ids(self, tokens):
         """[T, n_langs] row ids (0 = unknown): exact match, then lower-case, then Title-case."""
-        out = np.zeros((len(tokens), len(self.index)), dtype=np.int64)
-        for i, t in enumerate(tokens):
-            for k, idx in enumerate(self.index):
-                out[i, k] = idx.get(t) or idx.get(t.lower()) or idx.get(t.capitalize()) or 0
+        out = np.zeros((len(tokens), len(self.keys)), dtype=np.int64)
+        if not tokens:
+            return out
+        cand = np.array([[hash(t), hash(t.lower()), hash(t.capitalize())] for t in tokens], dtype=np.int64)
+        for k, (keys, rows) in enumerate(zip(self.keys, self.rows)):
+            pos = np.minimum(np.searchsorted(keys, cand), len(keys) - 1)
+            row = np.where(keys[pos] == cand, rows[pos], 0)            # [T, 3]
+            first = np.argmax(row != 0, axis=1)                       # first form that is known
+            out[:, k] = row[np.arange(len(tokens)), first]
         return out
 
     def dense(self, ids):
         """[..., n_langs] ids -> [..., dim] float32."""
-        return np.concatenate([tab[ids[..., k]] for k, tab in enumerate(self.tables)], axis=-1)
+        return np.concatenate([tab[ids[..., k]] for k, tab in enumerate(self.tables)], axis=-1).astype(np.float32)
 
 
 def featurize(tokens):

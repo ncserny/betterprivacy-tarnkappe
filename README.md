@@ -16,11 +16,12 @@ Built for [BetterPrivacy](https://betterprivacy.me). The model is also on Huggin
 data in a text so it can be flagged or hidden.
 
 - **Fast:** about 1.5 ms per short text on one CPU core. No GPU.
-- **Small:** 5 MB model plus 52 MB of word vectors for four languages. Three runtime dependencies (`numpy`, `onnxruntime`, `phonenumbers`).
+- **Small:** 5 MB model plus 52 MB of word vectors for four languages; about 200 MB of memory. Three runtime dependencies (`numpy`, `onnxruntime`, `phonenumbers`).
 - **Private:** runs locally; text is processed in memory and never logged or stored.
 - **Open:** code, weights, training script and benchmark are all in this repository.
 
-> **Status: v0.8.0.** Adds French and Spanish. Meets its [release bar](#release-bar) on 60 real French and Spanish
+> **Status: v0.8.1.** Adds French and Spanish (v0.8.0). v0.8.1 cuts memory from 440 MB to 200 MB: with four languages
+> it now needs less than the two-language v0.7 did (310 MB). Meets its [release bar](#release-bar) on 60 real French and Spanish
 > pages and on the English/German challenge set; weaker on informal text. Read [Limits](#limits) before relying on it.
 
 ## What it detects
@@ -250,7 +251,7 @@ text: with the `pages` profile only about 57 to 60% of persons in tweets are fou
 | Short text (17 tokens) | 1.2 ms median, 4.3 ms at p99 (v0.8 on a laptop; v0.7 measured 1.5 ms on 2 server cores) |
 | Throughput per core | about 700 texts per second |
 | Long pages | about 12,000 to 14,000 tokens per second: 73 ms for 1,070 tokens |
-| Memory, start-up | about 440 MB (v0.7: 310 MB), under 1 s |
+| Memory, start-up | about 200 MB (v0.7: 310 MB), under 1 s |
 
 ## How it is checked by hand
 
@@ -298,7 +299,8 @@ grows in proportion to length. The HTTP API accepts up to 100,000 characters per
 Since v0.8 the shipped tagger is trained on English, German, French and Spanish, and the patterns and rules cover
 France, French-speaking Switzerland, Belgium and Spain (see [What it detects](#what-it-detects)). It is built from
 public data only by `scripts/build_four_languages.sh`. The word vectors for four languages make the package about
-30 MB larger (52 MB of vectors, against 25 MB) and memory goes from about 310 MB to 440 MB. If you need the smaller
+30 MB larger (52 MB of vectors, against 25 MB). Since v0.8.1 it needs about 200 MB of memory (v0.7: 310 MB, v0.8.0:
+440 MB). If you need the smaller
 English/German model, install v0.7.2: `pip install "git+https://github.com/ncserny/betterprivacy-tarnkappe@v0.7.2"`.
 
 | Test | v0.7 (English/German tagger, v0.8 rules) | v0.8 |
