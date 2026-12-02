@@ -298,15 +298,15 @@ Results of the four-language tagger (`data/model4`, the shipped thresholds) next
 
 | Test | Shipped v0.7 tagger | Four-language tagger |
 | --- | --- | --- |
-| 60 real French/Spanish pages (888 items): items found | 89.6% | **96.7%** |
-| same: organisations / places / postcodes found | 77.2% / 86.7% / 89.8% | **90.2% / 99.4% / 96.6%** |
-| same: detections that are real PII (precision) | 68.7% (bar 85%: fail) | **86.4%** (pass) |
-| English/German challenge set: release bar | pass | pass (streets 90.6%, precision 92.1%) |
-| Strict F1, English web text / tweets / German news | 0.646 / 0.601 / 0.687 | 0.643 / 0.600 / 0.668 |
-| Strict F1, social media / German PUD | 0.440 / 0.694 | 0.466 / 0.702 |
-| Presidio PII found (English templates) | **97.4%** | 95.1% |
-| Persons in WikiNER French / Spanish test (strict F1) | – | 0.87 / 0.88 |
-| p50 latency, short text | 1.24 ms | 1.16 ms |
+| 60 real French/Spanish pages (888 items): items found | 89.6% | **96.8%** |
+| same: organisations / places / postcodes found | 77.2% / 86.7% / 89.8% | **91.9% / 98.9% / 94.9%** |
+| same: detections that are real PII (precision) | 68.7% (bar 85%: fail) | **87.1%** (pass) |
+| English/German challenge set: release bar | pass | pass (streets 93.8%, precision 90.7%) |
+| Strict F1, English web text / tweets / German news | 0.646 / 0.601 / 0.687 | 0.641 / 0.608 / 0.663 |
+| Strict F1, social media / German PUD | 0.440 / 0.694 | 0.468 / 0.684 |
+| Presidio PII found (English templates) | **97.4%** | 95.4% |
+| Persons in WikiNER French / Spanish test (strict F1) | – | 0.86 / 0.88 |
+| p50 latency, short text | 1.24 ms | 0.97 ms |
 
 How to read it:
 
@@ -318,9 +318,11 @@ How to read it:
 - The thresholds are the shipped model's. `scripts/tune_thresholds.py` on development data chose higher STREET, ORG and
   LOCATION thresholds (kept as `thresholds.tuned.json`), which raised precision on the French/Spanish pages to 88.8%
   but dropped streets on the challenge set to 87.5%. The shipped thresholds were picked after seeing both results.
-- English is slightly weaker on organisations than the shipped model (Presidio organisations 92% against 97%). The
-  shipped model was also trained on STOXX 600 / S&P 500 company names and English Wikipedia company excerpts, which
-  `build_four_languages.sh` does not rebuild; adding them is the obvious next step.
+- English is slightly weaker on organisations than the shipped model (Presidio organisations 92.6% against 97.0%).
+  The difference is 7 invented start-up names without a legal form in e-mail signatures ("Caspio", "Flightaware");
+  the company check is not the cause (the shipped one gives the same result). Training on the stock-index company
+  names and more Wikipedia company paragraphs, which `build_four_languages.sh` now includes, moved it from 91.9% to
+  92.6%. German news is 0.02 to 0.03 lower in strict F1.
 
 ## Limits
 

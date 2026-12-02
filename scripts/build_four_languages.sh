@@ -130,6 +130,7 @@ $PY train.py --out $OUT --extra data/distilled_ende.jsonl data/distilled_fr.json
 # The shipped thresholds are kept (see README, "French and Spanish"); tune_thresholds.py's choice is kept for reference.
 $PY scripts/tune_thresholds.py $OUT && mv $OUT/thresholds.json $OUT/thresholds.tuned.json && cp tarnkappe/model/thresholds.json $OUT/
 $PY scripts/build_org_lexicon.py --langs en de fr es --out $OUT/org_lexicon.json \
-  --wiki data/wiki_ende_train.jsonl data/wiki_fr_train.jsonl data/wiki_es_train.jsonl
+  --wiki data/wiki_ende_train.jsonl data/wiki_fr_train.jsonl data/wiki_es_train.jsonl \
+  data/wikibiz_ende.jsonl data/wikibiz_fr_gliner2.jsonl data/wikibiz_es_gliner2.jsonl
 $PY scripts/train_orgcheck.py data/wiki2_de.jsonl,data/wiki2_en.jsonl,data/wiki2_fr.jsonl,data/wiki2_es.jsonl \
   data/company_pages_ende.jsonl,data/company_pages_fr.jsonl,data/company_pages_es.jsonl $OUT
