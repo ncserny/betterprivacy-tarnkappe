@@ -503,6 +503,18 @@ class Detector:
         model = self._model_spans(text, thr)
         sure_zip = [(m.start(), m.end()) for m in ZIP_SURE.finditer(text)]
         model = [s for s in model if not (s["type"] == "ZIP" and any(s["start"] < b and s["end"] > a for a, b in sure_zip))]
+        for a, b in sure_zip:                               # "CH-1204 Genève": the tagger may take "CH" as a place;
+            for s in model:                                 # the postcode wins and the place keeps only what follows
+                if s["type"] in ("LOCATION", "STREET") and s["start"] < b and s["end"] > a:
+                    if s["start"] < a:                      # "Genève CH-1204" taken as one place
+                        s["end"] = a
+                    else:
+                        s["start"] = b
+                    while s["start"] < s["end"] and text[s["start"]] in " ,-–":
+                        s["start"] += 1
+                    while s["end"] > s["start"] and text[s["end"] - 1] in " ,-–":
+                        s["end"] -= 1
+        model = [s for s in model if re.search(r"[^\W\d_]{2}", text[s["start"]:s["end"]])]
         for s in model:                                     # a street name is an address, not a company
             if s["type"] == "ORG" and (STREETISH.search(text[s["start"]:s["end"]]) or STREET_FIRST.match(text[s["start"]:s["end"]])):
                 s["type"] = "STREET"

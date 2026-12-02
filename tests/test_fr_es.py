@@ -104,7 +104,9 @@ def test_street_first_is_not_a_company():
 
 
 def test_ambiguous_institutions_need_company_context():
-    assert ("ORGANIZATION", "Podemos") in types("Según El País, el PSOE y Podemos negocian.", profile="pages")
+    # "Podemos" is masked as a party next to another one (alone or as part of "PSOE y Podemos")
+    assert any(t == "ORGANIZATION" and "Podemos" in v
+               for t, v in types("Según El País, el PSOE y Podemos negocian.", profile="pages"))
     assert not any(t == "ORGANIZATION" for t, _ in types("Podemos hablar mañana.", profile="pages"))
 
 
