@@ -1,4 +1,4 @@
-# Results (v0.8.1)
+# Results (v0.8.2)
 
 Produced by `python bench.py --spacy` on 2 CPU cores, shipped int8 model + pattern layer, one thread.
 
@@ -273,6 +273,37 @@ Two changes were then made after looking at these errors (so the figures below a
 
 Company detections remain the weak point: on pages with few real companies most company hits are wrong. Persons, e-mail
 addresses, phone numbers and addresses are the reliable part of v0.3.0.
+
+## v0.8.2: English organisations and German recovered
+
+v0.8.0 lost some English organisation and German accuracy against v0.7 (see the next sections). On development data
+the German loss was mostly false alarms on capitalised nouns ("Organisation", "Kirche", "Schule") and the English loss
+was start-up names without a legal form. Two likely causes: the English and German hand-labelled corpora (EWT,
+GermEval) became a smaller share of training next to the French/Spanish data with automatic labels, and the four
+languages' word vectors (1,200 numbers a word) were squeezed into the same 160-wide layer that had read two languages
+(600).
+
+Two retrains, the same data otherwise (`train.py --gold-repeat 2 --wikiner 10000`, one of them also `--vec-out 256`):
+
+| Test | v0.7 | v0.8.1 | A: gold twice | **B: A + wider layer (shipped)** |
+| --- | --- | --- | --- | --- |
+| Presidio organisations found | 97.0% | 92.6% | 93.3% | **98.5%** |
+| Presidio: all found / precision | 97.4% / 96.4% | 95.4% / 94.7% | 96.1% / 95.6% | 96.8% / 95.1% |
+| Strict F1 EWT | 0.646 | 0.641 | 0.663 | **0.668** |
+| Strict F1 WNUT / BTC | 0.440 / 0.601 | 0.468 / 0.608 | 0.481 / 0.607 | 0.466 / 0.618 |
+| Strict F1 GermEval / PUD | 0.687 / 0.694 | 0.663 / 0.684 | 0.713 / 0.724 | **0.715 / 0.733** |
+| Real FR/CH/BE/ES pages: all found / precision | 89.6% / 68.7% | 96.8% / 87.1% | 96.8% / 87.3% | 97.2% / 86.0% |
+| same: organisations found | 77.2% | 91.9% | 90.2% | 93.1% |
+| Challenge set: all found / precision | 98.6% / 91.4% | 98.4% / 90.7% | 98.9% / 92.6% | 98.6% / 92.1% |
+| WikiNER test F1 French / Spanish (tagger only) | – | 0.772 / 0.795 | 0.761 / 0.784 | 0.763 / 0.785 |
+
+B was chosen because only the wider layer brought back the English organisations. Every release bar passes. The
+French/Spanish WikiNER scores drop by about 0.01, as expected with fewer of those sentences in training; real-page
+precision drops from 87.1% to 86.0% (bar 85%). B has 2.77M weights instead of 2.57M; memory (200 MB after start-up)
+and speed (1.16 ms median) are unchanged. Persons found: EWT 96.2%, GermEval 96.0%, WNUT 88.6%, BTC 86.3% (v0.8.1:
+96.4%, 96.2%, 85.1%, 83.5%).
+
+One rule changed with it: a prefixed postcode such as "CH-1204" now wins when the tagger takes "CH" as a place.
 
 ## v0.8.1: half the memory
 

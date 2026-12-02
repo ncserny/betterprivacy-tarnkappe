@@ -146,6 +146,9 @@ def main():
                     help="languages of the generated text and the corpora (default: those of out/vectors.npz)")
     ap.add_argument("--wikiner", type=int, default=15000, help="WikiNER sentences per language for fr / es (silver labels)")
     ap.add_argument("--multiconer", type=int, default=5000, help="MultiCoNER sentences per language for fr / es (lower-case)")
+    ap.add_argument("--gold-repeat", type=int, default=1,
+                    help="show the English/German gold corpora (EWT, GermEval) this many times, so they keep their weight next to fr/es")
+    ap.add_argument("--vec-out", type=int, default=160, help="width of the layer that reads the pretrained word vectors")
     a = ap.parse_args()
     random.seed(0); np.random.seed(0); torch.manual_seed(0)
     rng = random.Random(0)
@@ -156,11 +159,14 @@ def main():
     langs = tuple(a.langs or vectors.langs)
     romance = [l for l in ("fr", "es") if l in langs]
     informal = corpora.wnut("train") + corpora.btc("train")
-    real = corpora.ewt("train") + corpora.germeval("train") + informal
+    gold = corpora.ewt("train") + corpora.germeval("train")
+    real = gold + informal
     for lang in romance:     # silver WikiNER is capped so it does not outweigh the gold corpora; MultiCoNER is lower-case
         real += rng.sample(corpora.wikiner(lang, "train"), a.wikiner)
         real += rng.sample(corpora.multiconer(lang, "train"), a.multiconer)
     real = casing_noise(corpora.join_neighbours(real, rng), rng)
+    for _ in range(a.gold_repeat - 1):     # each repeat joins neighbours and adds casing noise afresh
+        real += casing_noise(corpora.join_neighbours(gold, rng), rng)
     if a.extra:      # teacher-labelled text is formal; show the informal text twice so it keeps its weight
         real += casing_noise(corpora.join_neighbours(informal, rng), rng)
     for path in a.extra:
@@ -189,7 +195,7 @@ def main():
     print(f"languages {langs}; data: {len(real)} real + {synthetic + a.presidio} synthetic train examples, {len(dev)} dev, "
           f"{time.time() - t0:.0f}s")
 
-    model = Tagger(vectors.dim)
+    model = Tagger(vectors.dim, vec_out=a.vec_out)
     print("parameters:", sum(p.numel() for p in model.parameters()))
     steps = a.epochs * (len(train) // 64 + 1)
     opt = torch.optim.AdamW(model.parameters(), lr=3e-3, weight_decay=0.01)

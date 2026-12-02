@@ -123,7 +123,7 @@ $PY scripts/brand_examples.py data/companies/companies_es_idx.csv data/brand_pag
 # 4. Vectors, tagger, thresholds, company check
 $PY scripts/export_vectors.py --langs en de fr es --out $OUT/vectors.npz
 for f in profiles.json thresholds.json orgcheck.onnx org_lexicon.json LICENSE README.md; do cp -n tarnkappe/model/$f $OUT/ || true; done
-$PY train.py --out $OUT --extra data/distilled_ende.jsonl data/distilled_fr.jsonl data/distilled_es.jsonl \
+$PY train.py --out $OUT --gold-repeat 2 --wikiner 10000 --vec-out 256 --extra data/distilled_ende.jsonl data/distilled_fr.jsonl data/distilled_es.jsonl \
   data/distilledbiz_ende.jsonl data/distilledbiz_fr.jsonl data/distilledbiz_es.jsonl \
   data/company_pages_ende.jsonl data/company_pages_fr.jsonl data/company_pages_es.jsonl \
   data/brand_pages.jsonl data/brand_pages_fr.jsonl data/brand_pages_es.jsonl

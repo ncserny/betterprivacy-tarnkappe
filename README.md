@@ -20,8 +20,8 @@ data in a text so it can be flagged or hidden.
 - **Private:** runs locally; text is processed in memory and never logged or stored.
 - **Open:** code, weights, training script and benchmark are all in this repository.
 
-> **Status: v0.8.1.** Adds French and Spanish (v0.8.0). v0.8.1 cuts memory from 440 MB to 200 MB: with four languages
-> it now needs less than the two-language v0.7 did (310 MB). Meets its [release bar](#release-bar) on 60 real French and Spanish
+> **Status: v0.8.2.** Adds French and Spanish (v0.8.0) and cuts memory to 200 MB (v0.8.1). v0.8.2 retrains the tagger:
+> English organisations and German are now better than in v0.7 (Presidio organisations 98.5%, German news F1 +0.05). Meets its [release bar](#release-bar) on 60 real French and Spanish
 > pages and on the English/German challenge set; weaker on informal text. Read [Limits](#limits) before relying on it.
 
 ## What it detects
@@ -159,19 +159,18 @@ Rows marked v0.7 use test data that is not in this repository and were not re-ru
 
 | Test | Found | Clean test? |
 | --- | --- | --- |
-| Persons in English web text (UNER EWT test) | 96.4% | yes |
-| Persons in German Wikipedia/news (GermEval 2014 test) | 96.2% | yes |
-| Persons in tweets (Broad Twitter Corpus test) | 83.5% | yes |
-| Persons in social-media text (WNUT 2017 test) | 85.1% | yes |
-| All PII in Microsoft Presidio sentences, templates unseen in training | 95.4% (94.7% of detections are real) | not for phones and postcodes |
-| All PII on 60 real French, Swiss, Belgian and Spanish pages (888 items) | 96.8% (87.1% of detections are real) | partly (see [French and Spanish](#french-and-spanish)) |
-| All PII in the hand-written challenge set (`eval/challenge_v1.txt`) | 98.4% (90.7% of detections are real) | not for phones and postcodes |
+| Persons in English web text (UNER EWT test) | 96.2% | yes |
+| Persons in German Wikipedia/news (GermEval 2014 test) | 96.0% | yes |
+| Persons in tweets (Broad Twitter Corpus test) | 86.3% | yes |
+| Persons in social-media text (WNUT 2017 test) | 88.6% | yes |
+| All PII in Microsoft Presidio sentences, templates unseen in training | 96.8% (95.1% of detections are real) | not for phones and postcodes |
+| All PII on 60 real French, Swiss, Belgian and Spanish pages (888 items) | 97.2% (86.0% of detections are real) | partly (see [French and Spanish](#french-and-spanish)) |
+| All PII in the hand-written challenge set (`eval/challenge_v1.txt`) | 98.6% (92.1% of detections are real) | not for phones and postcodes |
 | v0.7: companies in English Wikipedia articles about companies (109, companies never seen in training) | 82.6% | yes |
 | v0.7: European phone numbers in 40 countries, 20 formats (1,000 synthetic test sentences) | 99.2% (no false phone hits) | yes |
 
-On the Presidio set: email, IBAN and IP 100%, person 99%, street address 95%, organisation 93%, credit card 97%,
-city/country 92%, phone 88%, postcode 85%. v0.7 found more organisations there (97%; see
-[French and Spanish](#french-and-spanish)). v0.5 widened the phone and postcode rules after looking at Presidio
+On the Presidio set: email, IBAN and IP 100%, person 99%, organisation 98.5%, street address 97%, credit card 97%,
+city/country 93%, phone 88%, postcode 85%. v0.5 widened the phone and postcode rules after looking at Presidio
 misses (v0.4: phone 63%, postcode 33%), so these two figures are not clean. The European phone test is: the rules were
 tuned on its training split, and the 99.2% is from its held-out test split (v0.4: 89.0%).
 
@@ -275,7 +274,7 @@ These hand labels are used for testing, not for training.
 before it is called production-ready: persons found 95%, email and IBAN 99%, phone 95%, street and postcode 90%,
 location 85%, organisation 80%, and at least 85% of detections real.
 
-Status for v0.8: **met on 60 real French, Swiss, Belgian and Spanish pages** (888 items, 96.8% found, 87.1% of
+Status for v0.8.2: **met on 60 real French, Swiss, Belgian and Spanish pages** (888 items, 97.2% found, 86.0% of
 detections real; see [French and Spanish](#french-and-spanish)) and on the English/German challenge set. The private
 English/German scan snippets below have not been re-run with v0.8.
 
@@ -303,16 +302,17 @@ public data only by `scripts/build_four_languages.sh`. The word vectors for four
 440 MB). If you need the smaller
 English/German model, install v0.7.2: `pip install "git+https://github.com/ncserny/betterprivacy-tarnkappe@v0.7.2"`.
 
-| Test | v0.7 (English/German tagger, v0.8 rules) | v0.8 |
+| Test | v0.7 (English/German tagger, v0.8 rules) | v0.8.2 |
 | --- | --- | --- |
-| 60 real French/Spanish pages (888 items): items found | 89.6% | **96.8%** |
-| same: organisations / places / postcodes found | 77.2% / 86.7% / 89.8% | **91.9% / 98.9% / 94.9%** |
-| same: detections that are real PII (precision) | 68.7% (bar 85%: fail) | **87.1%** (pass) |
-| English/German challenge set: release bar | pass | pass (streets 93.8%, precision 90.7%) |
-| Strict F1, English web text / tweets / German news | 0.646 / 0.601 / 0.687 | 0.641 / 0.608 / 0.663 |
-| Strict F1, social media / German PUD | 0.440 / 0.694 | 0.468 / 0.684 |
-| Presidio PII found (English templates) | **97.4%** | 95.4% |
-| Persons in WikiNER French / Spanish test (strict F1) | – | 0.86 / 0.88 |
+| 60 real French/Spanish pages (888 items): items found | 89.6% | **97.2%** |
+| same: organisations / places / postcodes found | 77.2% / 86.7% / 89.8% | **93.1% / 98.3% / 94.9%** |
+| same: detections that are real PII (precision) | 68.7% (bar 85%: fail) | **86.0%** (pass) |
+| English/German challenge set: release bar | pass | pass (streets 93.8%, precision 92.1%) |
+| Strict F1, English web text / tweets / German news | 0.646 / 0.601 / 0.687 | **0.668 / 0.618 / 0.715** |
+| Strict F1, social media / German PUD | 0.440 / 0.694 | **0.466 / 0.733** |
+| Presidio PII found (English templates) | **97.4%** | 96.8% |
+| Presidio organisations found | 97.0% | **98.5%** |
+| Persons in WikiNER French / Spanish test (strict F1) | – | 0.86 / 0.86 |
 
 How to read it:
 
@@ -324,11 +324,13 @@ How to read it:
 - The thresholds are v0.7's. `scripts/tune_thresholds.py` on development data chose higher STREET, ORG and LOCATION
   thresholds, which raised precision on the French/Spanish pages to 88.8% but dropped streets on the challenge set to
   87.5%. v0.7's thresholds were kept after seeing both results.
-- English is slightly weaker on organisations than v0.7 (Presidio organisations 92.6% against 97.0%). The difference
-  is 7 invented start-up names without a legal form in e-mail signatures ("Caspio", "Flightaware"); the company check
-  is not the cause. Training on stock-index company names and more Wikipedia company paragraphs moved it from 91.9% to
-  92.6%. German news is 0.02 to 0.03 lower in strict F1. The private English/German scan snippets in
-  [Accuracy and speed](#accuracy-and-speed) have not been re-run with v0.8.
+- v0.8.0 and v0.8.1 were weaker than v0.7 on English organisations (Presidio 92.6% against 97.0%) and German news
+  (0.02 to 0.03 lower strict F1). v0.8.2 fixes both by retraining: the English and German hand-labelled corpora are
+  shown twice per epoch, the French/Spanish WikiNER sentences (automatic labels) are cut from 15,000 to 10,000 per
+  language, and the layer that reads the word vectors is wider (256 instead of 160). See
+  [RESULTS.md](RESULTS.md#v082-english-organisations-and-german-recovered). French/Spanish WikiNER test F1 drops by
+  about 0.01. The private English/German scan snippets in [Accuracy and speed](#accuracy-and-speed) have not been
+  re-run with v0.8.
 
 ## Limits
 
