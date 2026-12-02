@@ -9,6 +9,8 @@ Every loader returns [(text, [(start, end, label), ...])] with labels PERSON / O
 | WNUT 2017         | social media, forums         | CC BY 4.0    |
 | Broad Twitter Corpus | tweets                    | CC BY 4.0    |
 | Presidio synth v2 | generated PII sentences      | MIT          |
+| WikiNER fr, es    | French / Spanish Wikipedia, labels derived from links (silver) | CC BY 4.0 |
+| MultiCoNER v2 fr, es | short lower-cased Wikipedia sentences and search queries | CC BY 4.0 |
 """
 import json
 import os
@@ -84,6 +86,64 @@ def presidio(parity=1):
     d = json.load(open(os.path.join(DATA, "presidio-research/synth_dataset_v2.json"), encoding="utf-8"))
     return [(x["full_text"], [(s["start_position"], s["end_position"], s["entity_type"]) for s in x["spans"]])
             for x in d if parity is None or x["template_id"] % 2 == parity]
+
+
+def wikiner(lang, split):
+    """WikiNER (Nothman et al. 2013), French or Spanish: one sentence per line, "word|POS|IOB1" tokens.
+    Labels come from Wikipedia links, so they are silver: some names are not labelled. Split by line number:
+    every tenth sentence is test, the next one dev, the rest train."""
+    import bz2
+    want = {"test": (0,), "dev": (1,), "train": tuple(range(2, 10))}[split]
+    out = []
+    with bz2.open(os.path.join(DATA, f"wikiner/aij-wikiner-{lang}-wp3.bz2"), "rb") as f:
+        i = 0
+        for raw in f:
+            try:
+                line = raw.decode("utf-8").strip()
+            except UnicodeDecodeError:              # the Spanish file is Latin-1
+                line = raw.decode("latin-1").strip()
+            if not line:
+                continue
+            i += 1
+            if i % 10 not in want:
+                continue
+            toks, tags, prev = [], [], "O"
+            for item in line.split(" "):
+                parts = item.rsplit("|", 2)
+                if len(parts) != 3:
+                    continue
+                tok, _, tag = parts
+                if tag.startswith("I-") and prev[2:] != tag[2:]:       # IOB1 -> IOB2
+                    tag = "B-" + tag[2:]
+                toks.append(tok); tags.append(tag); prev = tag
+            if toks:
+                out.append(_to_example(toks, tags, UNER))
+    return out
+
+
+MULTICONER = {t: "PERSON" for t in ("Artist", "OtherPER", "Athlete", "Politician", "Cleric", "Scientist", "SportsManager")}
+MULTICONER.update({t: "LOCATION" for t in ("HumanSettlement", "OtherLOC")})
+MULTICONER.update({t: "ORG" for t in ("ORG", "PublicCorp", "PrivateCorp", "SportsGRP", "MusicalGRP", "CarManufacturer",
+                                       "AerospaceManufacturer")})
+MULTICONER.update({t: "?" for t in ("Facility", "Station")})     # buildings and stations: neither taught nor penalised
+
+
+def multiconer(lang, split):
+    """MultiCoNER v2 (SemEval 2023), French or Spanish: gold labels, but all text is lower-case and short. Fine types are
+    mapped to PERSON / ORG / LOCATION; works, products and the like are not entities here."""
+    out, toks, tags = [], [], []
+    for line in open(os.path.join(DATA, f"multiconer/{lang}_{split}.conll"), encoding="utf-8"):
+        line = line.rstrip("\n")
+        if line.startswith("# id") or not line.strip():
+            if toks:
+                out.append(_to_example(toks, tags, MULTICONER))
+            toks, tags = [], []
+            continue
+        cols = line.split(" ")
+        toks.append(cols[0]); tags.append(cols[-1])
+    if toks:
+        out.append(_to_example(toks, tags, MULTICONER))
+    return out
 
 
 def jsonl(path):

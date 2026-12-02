@@ -22,7 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
-from build_distilled import furniture          # noqa: E402
+from build_distilled import LANG, furniture    # noqa: E402
 from company_examples import load_all, render  # noqa: E402
 
 DE = [
@@ -77,6 +77,69 @@ EN = [
     "{club_en} beat {club2_en} on Saturday.",
     "The plugin is available for {product} and {product2}; {org} maintains it.",
 ]
+# --lang fr / es: the same slots in French (France, Switzerland, Belgium) and Spanish
+LANG_TPL = {
+    "fr": [
+        "{org} annonce le rachat de {org2}.",
+        "« Nous sommes ravis de ce partenariat », déclare {person}, PDG de {org}.",
+        "{person} a travaillé chez {org} puis chez {org2}.",
+        "Après un passage chez {org}, {person} rejoint {org2} comme {role}.",
+        "Parmi les investisseurs figurent {org}, {org2} et {org3}.",
+        "Selon {media}, {org} négocie avec {org2}.",
+        "{org} supprime {n} postes, rapporte {media}.",
+        "{person} a étudié à {uni} avant de fonder {org}.",
+        "L'étude a été réalisée par {org} avec {org2}.",
+        "Nos clients : {org}, {org2}, {org3} et plusieurs collectivités.",
+        "Anciens employeurs : {org}, {org2}, {org3}",
+        "{person} ({org}) et {person2} ({org2}) participent à la table ronde.",
+        "{org_low} est une jeune pousse de {city} qui développe des outils pour les commerçants.",
+        "M. {surname}, de {org}, n'a pas souhaité réagir.",
+        "Mme {surname} dirige la communication de {org} depuis {year}.",
+        "Le {club} s'est imposé samedi face au {club2}.",
+        "{org} nomme {person} directeur général.",
+        "Chez {org}, on ne souhaite pas commenter.",
+        "Le cofondateur de {org}, {person}, présente la nouvelle version de {product}.",
+        "{rank}. {person}, {org}, {city} {rank2}. {person2}, {org2}, {city2} {rank3}. {person3}, {org3}, {city3}",
+    ],
+    "es": [
+        "{org} anuncia la compra de {org2}.",
+        "«Estamos muy contentos con esta alianza», afirma {person}, consejero delegado de {org}.",
+        "{person} trabajó en {org} y después en {org2}.",
+        "Tras su paso por {org}, {person} ficha por {org2} como {role}.",
+        "Entre los inversores están {org}, {org2} y {org3}.",
+        "Según {media}, {org} negocia con {org2}.",
+        "{org} recortará {n} empleos, informa {media}.",
+        "{person} estudió en la {uni} antes de fundar {org}.",
+        "El informe lo han elaborado {org} y {org2}.",
+        "Clientes: {org}, {org2}, {org3} y varios ayuntamientos.",
+        "Experiencia: {org}, {org2}, {org3}",
+        "{person} ({org}) y {person2} ({org2}) participaron en la mesa redonda.",
+        "{org_low} es una startup de {city} que crea herramientas para el comercio.",
+        "El Sr. {surname}, de {org}, declinó hacer comentarios.",
+        "La Sra. {surname} dirige la comunicación de {org} desde {year}.",
+        "El {club} ganó el sábado al {club2}.",
+        "{org} nombra a {person} nuevo director general.",
+        "En {org} no han querido hacer declaraciones.",
+        "El cofundador de {org}, {person}, presenta la nueva versión de {product}.",
+        "{rank}. {person}, {org}, {city} {rank2}. {person2}, {org2}, {city2} {rank3}. {person3}, {org3}, {city3}",
+    ],
+}
+LANG_MEDIA = {"fr": ["Le Monde", "Le Figaro", "Les Echos", "Libération", "France Info", "BFMTV", "la RTBF", "Le Soir",
+                     "la RTS", "Le Temps", "L'AGEFI", "l'AFP"],
+              "es": ["El País", "El Mundo", "Expansión", "Cinco Días", "La Vanguardia", "RTVE", "la Cadena SER",
+                     "El Confidencial", "Europa Press", "la agencia EFE"]}
+LANG_UNIS = {"fr": ["l'Université de Lausanne", "l'EPFL", "Sciences Po", "l'Université de Genève", "HEC Paris",
+                    "l'Université libre de Bruxelles", "l'UCLouvain", "l'Université Lyon 2"],
+             "es": ["Universidad Complutense de Madrid", "Universidad de Barcelona", "Universidad de Valencia",
+                    "Universidad Pompeu Fabra", "Universidad de Sevilla", "Universidad del País Vasco"]}
+LANG_CLUBS = {"fr": ["FC Nantes", "Stade rennais", "Servette FC", "RSC Anderlecht", "Standard de Liège", "OGC Nice",
+                     "FC Lausanne-Sport", "Olympique lyonnais"],
+              "es": ["Real Betis", "Sevilla FC", "Athletic Club", "Valencia CF", "Celta de Vigo", "Real Sociedad"]}
+LANG_ROLES = {"fr": ["directeur commercial", "responsable produit", "conseillère", "directrice technique", "associé"],
+              "es": ["director comercial", "responsable de producto", "asesora", "directora técnica", "socio"]}
+# articles in front of media and universities are not part of the name
+ARTICLE = ("la ", "le ", "l'", "les ", "el ", "los ", "las ")
+
 MEDIA = ["NDR", "WDR", "BR", "ZDF", "Die Welt", "die FAZ", "Handelsblatt", "der Spiegel", "die Süddeutsche Zeitung",
          "Tagesspiegel", "t3n", "Gründerszene", "Reuters", "Bloomberg", "the Financial Times", "TechCrunch", "the BBC",
          "The Guardian", "Le Monde", "heise online"]
@@ -106,7 +169,10 @@ def main():
     ap.add_argument("csv", help="one CSV, or several joined with commas"); ap.add_argument("out")
     ap.add_argument("--names", default="", help="extra organisation names, one per line")
     ap.add_argument("--n", type=int, default=12000)
+    ap.add_argument("--lang", choices=["fr", "es"], default=None, help="French or Spanish sentences (default: German/English)")
     a = ap.parse_args()
+    if a.lang:
+        return main_lang(a)
     from faker import Faker
     rng = random.Random(61)
     fake = {"de": Faker("de_DE"), "en": Faker("en_GB")}
@@ -165,6 +231,63 @@ def main():
                 spans = [(s + len(head), e + len(head), l) for s, e, l in spans]
             f.write(json.dumps({"text": text.rstrip("\n"), "spans": spans}, ensure_ascii=False) + "\n")
     print(f"{a.n} examples -> {a.out}")
+
+
+def main_lang(a):
+    from tarnkappe import data
+    rng = random.Random(71 if a.lang == "fr" else 72)
+    fakers = []
+    for loc in data.LOCALES[a.lang]:
+        f = data._faker(loc); f.seed_instance(rng.randint(0, 999)); fakers.append(f)
+    listed = [c["bare"] for c in load_all(a.csv.split(","), "train")]
+    if a.names:
+        listed += [l.strip() for l in open(a.names, encoding="utf-8") if l.strip()]
+    listed = [n for n in dict.fromkeys(listed) if 2 <= len(n) <= 40]
+    print(f"{len(listed)} listed names")
+    menu = LANG[a.lang]["menu"]
+
+    def org(fk):
+        r = rng.random()
+        if r < 0.55:
+            return rng.choice(listed)
+        if r < 0.85:
+            name = fk.last_name()
+            return name + rng.choice(["-" + fk.last_name(), " & " + fk.last_name()]) if rng.random() < 0.3 else name
+        return coined(rng)
+
+    labels = {k: "ORG" for k in ["org", "org2", "org3", "org_low", "media", "uni", "club", "club2"]}
+    labels.update({"person": "PERSON", "person2": "PERSON", "person3": "PERSON", "surname": "PERSON",
+                   "city": "LOCATION", "city2": "LOCATION", "city3": "LOCATION"})
+    with open(a.out, "w", encoding="utf-8") as f:
+        for _ in range(a.n):
+            fk = rng.choice(fakers)
+            values = {"org": org(fk), "org2": org(fk), "org3": org(fk), "org_low": coined(rng),
+                      "person": fk.first_name() + " " + fk.last_name(), "person2": fk.first_name() + " " + fk.last_name(),
+                      "person3": fk.first_name() + " " + fk.last_name(), "surname": fk.last_name(),
+                      "city": fk.city(), "city2": fk.city(), "city3": fk.city(),
+                      "media": rng.choice(LANG_MEDIA[a.lang]), "uni": rng.choice(LANG_UNIS[a.lang]),
+                      "club": rng.choice(LANG_CLUBS[a.lang]), "club2": rng.choice(LANG_CLUBS[a.lang]),
+                      "product": rng.choice(PRODUCTS), "role": rng.choice(LANG_ROLES[a.lang]),
+                      "year": str(rng.randint(1998, 2026)), "n": str(rng.randint(2, 900)), "rank": str(rng.randint(1, 17))}
+            values["rank2"] = str(int(values["rank"]) + 1); values["rank3"] = str(int(values["rank"]) + 2)
+            if rng.random() < 0.3 and " " not in values["org"]:
+                values["org"] = values["org"].lower()
+            text, spans = render(rng.choice(LANG_TPL[a.lang]), values, labels)
+            fixed = []
+            for s_, e, l in spans:                         # "la RTBF", "l'EPFL": only the name is the organisation
+                low = text[s_:e].lower()
+                for art in ARTICLE:
+                    if l == "ORG" and low.startswith(art) and e - s_ > len(art) + 1:
+                        s_ += len(art)
+                        break
+                fixed.append((s_, e, l))
+            spans = fixed
+            if rng.random() < 0.4:
+                head = "\n".join(furniture(rng, rng.randint(1, 5), menu)) + "\n"
+                text = head + text + "\n" + "\n".join(furniture(rng, rng.randint(0, 3), menu))
+                spans = [(s_ + len(head), e + len(head), l) for s_, e, l in spans]
+            f.write(json.dumps({"text": text.rstrip("\n"), "spans": spans}, ensure_ascii=False) + "\n")
+    print(f"{a.n} examples ({a.lang}) -> {a.out}")
 
 
 if __name__ == "__main__":

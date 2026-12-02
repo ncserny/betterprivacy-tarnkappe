@@ -22,7 +22,7 @@ import zlib
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 sys.path.insert(0, os.path.dirname(__file__))
 from tarnkappe.scan import bare_name        # noqa: E402
-from build_distilled import furniture        # noqa: E402
+from build_distilled import LANG, furniture  # noqa: E402
 
 TRAIN = [
     "Impressum\n{full}\n{street}\n{zip} {city}\nGeschäftsführer: {person}\nKontakt: {email}",
@@ -68,6 +68,57 @@ NOISE_TPL = [
     "{noise}\n{person}\n{noise2}\nemail: {email}",
 ]
 ROLES = ["Head of Sales", "Geschäftsführer", "Projektleiterin", "Partner", "Senior Consultant", "Prokurist"]
+# --lang fr / es: French and Spanish templates (France, Switzerland, Belgium / Spain), same slots
+TRAIN_LANG = {
+    "fr": [
+        "Mentions légales\n{full}\n{street}\n{zip} {city}\nDirecteur de la publication : {person}\nContact : {email}",
+        "{person} a rejoint {bare} en {year} et y dirige le développement commercial.",
+        "{bare} vient de lever {n} millions d'euros. Son fondateur, {person}, veut accélérer à l'international.",
+        "{person}\n{role} chez {bare}\n{city}",
+        "Nos clients : {bare}, {bare2} et {bare3}.",
+        "{bare} annonce un partenariat avec {bare2}.",
+        "Intervenants\n{person}, {bare}\n{person2}, {bare2}",
+        "Un service de {full}, {street}, {zip} {city}.",
+        "Selon {person}, directeur général de {bare}, le chiffre d'affaires a doublé.",
+        "Ravis de collaborer avec {bare} ! #{tag}",
+        "{bare_lower} recrute un·e stagiaire marketing.",
+        "Siège social : {full}, {street}, {zip} {city} – Tél. {phone}",
+    ],
+    "es": [
+        "Aviso legal\n{full}\n{street}\n{zip} {city}\nResponsable: {person}\nContacto: {email}",
+        "{person} se incorporó a {bare} en {year} como responsable comercial.",
+        "{bare} ha cerrado una ronda de {n} millones de euros. Su fundador, {person}, quiere crecer fuera de España.",
+        "{person}\n{role} en {bare}\n{city}",
+        "Nuestros clientes: {bare}, {bare2} y {bare3}.",
+        "{bare} anuncia una alianza con {bare2}.",
+        "Ponentes\n{person}, {bare}\n{person2}, {bare2}",
+        "Un servicio de {full}, {street}, {zip} {city}.",
+        "Según {person}, consejero delegado de {bare}, la facturación se duplicó.",
+        "¡Encantados de trabajar con {bare}! #{tag}",
+        "{bare_lower} busca becario/a de marketing.",
+        "Domicilio social: {full}, {street}, {zip} {city} – Tel. {phone}",
+    ],
+}
+NOISE_LANG = {
+    "fr": """Médecin généraliste|Cabinet médical|Kinésithérapie|Expert-comptable|Avocate|Notaire|Architecte|Gérant|
+Directeur commercial|Responsable marketing|Chargée de communication|Comptable|Assistante de direction|Ressources humaines|
+Mentions légales|Politique de confidentialité|Nous contacter|Prendre rendez-vous|Horaires d'ouverture|Voir le profil|
+Intelligence artificielle|Développement web|Transformation digitale|Conseil en stratégie|Numéro d'entreprise|
+Capital social|Siège social|Directeur de la publication|Hébergeur|Service client""".replace("\n", "").split("|"),
+    "es": """Médico de familia|Clínica dental|Fisioterapia|Asesoría fiscal|Abogada|Notaría|Arquitecto|Gerente|
+Director comercial|Responsable de marketing|Atención al cliente|Contable|Asistente de dirección|Recursos humanos|
+Aviso legal|Política de privacidad|Contacto|Pedir cita|Horario de apertura|Ver perfil|Inteligencia artificial|
+Desarrollo web|Transformación digital|Consultoría estratégica|Forma jurídica|Fecha de constitución|Domicilio social|
+Registro Mercantil|Objeto social|Datos registrales""".replace("\n", "").split("|"),
+}
+NOISE_TPL_LANG = {
+    "fr": ["{person}\n{noise}\n{bare}\n{city}", "{noise}\n{noise2}\n{full}\n{street}\n{zip} {city}",
+           "{person} – {noise} chez {bare}", "{person}, {noise}, {city}\n{noise2} : {phone}", "{noise}\n{person}\n{noise2}\ncourriel : {email}"],
+    "es": ["{person}\n{noise}\n{bare}\n{city}", "{noise}\n{noise2}\n{full}\n{street}\n{zip} {city}",
+           "{person} – {noise} en {bare}", "{person}, {noise}, {city}\n{noise2}: {phone}", "{noise}\n{person}\n{noise2}\ncorreo: {email}"],
+}
+ROLES_LANG = {"fr": ["Directeur commercial", "Gérante", "Cheffe de projet", "Associé", "Consultant senior", "Fondatrice"],
+              "es": ["Director comercial", "Gerente", "Jefa de proyecto", "Socio", "Consultor sénior", "Fundadora"]}
 ROLES_EN = ["CTO", "Head of Marketing", "managing director", "senior engineer", "advisor"]
 
 
@@ -128,7 +179,10 @@ def main():
     ap.add_argument("--split", choices=["train", "test"], default="train")
     ap.add_argument("--n", type=int, default=6000)
     ap.add_argument("--noise", action="store_true", help="add job titles, fields, page buttons and tech terms (not entities)")
+    ap.add_argument("--lang", choices=["fr", "es"], default=None, help="French or Spanish templates (default: German/English)")
     a = ap.parse_args()
+    if a.lang:
+        return main_lang(a)
     from faker import Faker
     rng = random.Random(21 if a.split == "train" else 22)
     fake = {"de": Faker("de_DE"), "en": Faker("en_US")}
@@ -164,6 +218,47 @@ def main():
             f.write(json.dumps({"text": text.strip("\n") if not text.startswith("\n") else text, "spans": spans},
                                ensure_ascii=False) + "\n")
     print(f"{n} examples from {len(comps)} companies ({a.split}) -> {a.out}")
+
+
+def main_lang(a):
+    """French (France, Switzerland, Belgium) or Spanish (Spain) examples. Company addresses are used only part of the
+    time, since a company list from one city would otherwise teach that every company is in that city."""
+    from tarnkappe import data
+    rng = random.Random(31 if a.split == "train" else 32)
+    seed = 5 if a.split == "train" else 6
+    fakers = []
+    for loc in data.LOCALES[a.lang]:
+        f = data._faker(loc); f.seed_instance(seed); fakers.append(f)
+    comps = load_all(a.csv.split(","), a.split)
+    tpls = TRAIN_LANG[a.lang] + (NOISE_TPL_LANG[a.lang] * 2 if a.noise and a.split == "train" else [])
+    noise, roles, menu = NOISE_LANG[a.lang], ROLES_LANG[a.lang], LANG[a.lang]["menu"]
+    labels = {"full": "ORG", "full2": "ORG", "bare": "ORG", "bare2": "ORG", "bare3": "ORG", "bare_lower": "ORG",
+              "person": "PERSON", "person2": "PERSON", "street": "STREET", "zip": "ZIP", "city": "LOCATION",
+              "email": "EMAIL", "phone": "PHONE"}
+    gen = data.Generator(a.split, seed, langs=(a.lang,))
+    n = a.n if a.split == "train" else min(a.n, 600)
+    with open(a.out, "w", encoding="utf-8") as f:
+        for _ in range(n):
+            c, c2, c3 = rng.sample(comps, 3)
+            fk = rng.choice(fakers)
+            person = fk.first_name() + " " + fk.last_name()
+            dom = "".join(ch for ch in c["bare"].lower() if ch.isalnum())[:20] or "societe"
+            own = rng.random() < 0.4 and c["street"] and c["city"]
+            values = {"full": c["full"], "full2": c2["full"], "bare": c["bare"], "bare2": c2["bare"], "bare3": c3["bare"],
+                      "bare_lower": c["bare"].lower(), "person": person, "person2": fk.first_name() + " " + fk.last_name(),
+                      "street": c["street"] if own else fk.street_address().strip(),
+                      "zip": c["zip"] if own else fk.postcode(), "city": c["city"] if own else fk.city(),
+                      "email": f"{rng.choice(['contact', 'info', 'hola', 'bonjour'])}@{dom}.{rng.choice(['fr', 'es', 'ch', 'be', 'com'])}",
+                      "year": str(rng.randint(2012, 2026)), "n": str(rng.randint(2, 40)), "role": rng.choice(roles),
+                      "tag": dom[:12], "noise": rng.choice(noise), "noise2": rng.choice(noise), "noise3": rng.choice(noise),
+                      "phone": gen.phone(a.lang)}
+            text, spans = render(rng.choice(tpls), values, labels)
+            if a.split == "train" and rng.random() < 0.5:
+                head = "\n".join(furniture(rng, rng.randint(1, 6), menu)) + "\n"
+                text, spans = head + text + "\n" + "\n".join(furniture(rng, rng.randint(0, 3), menu)), \
+                    [(s_ + len(head), e + len(head), l) for s_, e, l in spans]
+            f.write(json.dumps({"text": text, "spans": spans}, ensure_ascii=False) + "\n")
+    print(f"{n} examples from {len(comps)} companies ({a.split}, {a.lang}) -> {a.out}")
 
 
 if __name__ == "__main__":

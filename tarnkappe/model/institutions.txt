@@ -253,3 +253,153 @@ Wikimedia
 North Data
 NORTH DATA
 XING
+# French parties
+Renaissance ~
+Rassemblement national
+Rassemblement National
+La France insoumise
+La France Insoumise
+LFI
+Les Républicains
+Parti socialiste
+Parti Socialiste
+Europe Écologie Les Verts
+Les Écologistes
+Parti communiste français
+MoDem
+Horizons ~
+Reconquête ~
+# Spanish parties
+PSOE
+Partido Popular
+Partido Socialista Obrero Español
+Podemos ~
+Sumar ~
+Vox ~
+Ciudadanos ~
+Junts ~
+Esquerra Republicana
+ERC
+PNV
+EH Bildu
+Bildu
+# French and Spanish broadcasters, agencies and press
+France Télévisions
+Radio France
+France Inter
+France Info
+franceinfo
+TF1
+BFMTV
+LCI
+RTBF
+RTS
+Agence France-Presse
+Le Figaro
+Libération ~
+Les Echos
+Le Parisien
+Le Point
+L'Express
+L'Obs
+Mediapart
+Ouest-France
+Le Canard enchaîné
+L'Équipe
+RTVE
+Televisión Española
+Radio Nacional de España
+Antena 3
+Cadena SER
+COPE
+Agencia EFE
+EFE
+Europa Press
+El País
+El Mundo
+La Vanguardia
+El Confidencial
+elDiario.es
+ABC ~
+Marca ~
+Público ~
+El Periódico
+La Razón
+# French and Spanish public bodies, courts, agencies
+Assemblée nationale
+Assemblée Nationale
+Sénat ~
+Élysée ~
+Matignon ~
+Conseil d'État
+Conseil constitutionnel
+Cour de cassation
+Cour des comptes
+CNIL
+Banque de France
+INSEE
+Pôle emploi
+France Travail
+URSSAF
+Urssaf
+Gendarmerie nationale
+Police nationale
+Congreso de los Diputados
+Senado ~
+Moncloa ~
+Tribunal Supremo
+Tribunal Constitucional
+Audiencia Nacional
+Banco de España
+Agencia Tributaria
+AEPD
+Agencia Española de Protección de Datos
+Guardia Civil
+Policía Nacional
+Mossos d'Esquadra
+Seguridad Social ~
+Hacienda ~
+# French and Spanish unions and employers' associations
+CGT
+CFDT
+Force ouvrière
+FNSEA
+MEDEF
+CCOO
+Comisiones Obreras
+UGT
+CEOE
+Cruz Roja
+Croix-Rouge
+Médecins Sans Frontières
+Médicos Sin Fronteras
+# French and Spanish companies usually written without a legal form
+SNCF
+RATP
+EDF
+Engie
+TotalEnergies
+Orange ~
+Free ~
+Bouygues Telecom
+SFR
+BNP Paribas
+Société Générale
+Crédit Agricole
+Crédit Mutuel
+La Banque Postale
+Bpifrance
+Doctolib
+Leboncoin
+BlaBlaCar
+Renfe
+Iberdrola
+Telefónica
+Movistar
+BBVA
+Banco Santander
+CaixaBank
+La Caixa
+Mercadona
+Inditex
+Correos ~

@@ -17,19 +17,19 @@ import torch.nn as nn
 from torch.nn.utils.rnn import pack_padded_sequence, pad_packed_sequence
 
 from tarnkappe import corpora, data
-from tarnkappe.features import (CHAR_VOCAB, MAX_CHARS, TAGS, TYPES, VEC_DIM, WORD_BUCKETS, Vectors,
+from tarnkappe.features import (CHAR_VOCAB, MAX_CHARS, TAGS, TYPES, WORD_BUCKETS, Vectors,
                           featurize, spans_to_tags, tags_to_spans, tokenize)
 
 
 class Tagger(nn.Module):
     """Pretrained word vectors + hashed word embedding + char-CNN -> 2-layer BiGRU -> tags."""
 
-    def __init__(self, word_dim=48, char_dim=32, char_out=96, vec_out=160, hidden=160, n_tags=len(TAGS)):
+    def __init__(self, vec_dim, word_dim=48, char_dim=32, char_out=96, vec_out=160, hidden=160, n_tags=len(TAGS)):
         super().__init__()
         self.word = nn.Embedding(WORD_BUCKETS, word_dim, padding_idx=0)
         self.char = nn.Embedding(CHAR_VOCAB, char_dim, padding_idx=0)
         self.conv = nn.Conv1d(char_dim, char_out, kernel_size=3, padding=1)
-        self.vec = nn.Linear(VEC_DIM, vec_out)
+        self.vec = nn.Linear(vec_dim, vec_out)
         self.drop = nn.Dropout(0.3)
         self.gru = nn.GRU(word_dim + char_out + vec_out, hidden, num_layers=2, batch_first=True,
                           bidirectional=True, dropout=0.25)
@@ -75,7 +75,7 @@ def batches(enc, bs, shuffle, tables, word_dropout=0.0):
         T = max(len(e[0]) for e in chunk)
         W = np.zeros((len(chunk), T), dtype=np.int64)
         C = np.zeros((len(chunk), T, MAX_CHARS), dtype=np.int64)
-        V = np.zeros((len(chunk), T, 2), dtype=np.int64)
+        V = np.zeros((len(chunk), T, len(tables)), dtype=np.int64)
         Y = np.full((len(chunk), T), -100, dtype=np.int64)
         L = np.array([len(e[0]) for e in chunk])
         for k, e in enumerate(chunk):
@@ -88,7 +88,7 @@ def batches(enc, bs, shuffle, tables, word_dropout=0.0):
             W[np.random.rand(*W.shape) < p] = 0
             V[np.random.rand(*W.shape) < p / 2] = 0
         V = torch.from_numpy(V)
-        vec = torch.cat([tables[0][V[..., 0]], tables[1][V[..., 1]]], dim=-1)
+        vec = torch.cat([tab[V[..., k]] for k, tab in enumerate(tables)], dim=-1)
         yield torch.from_numpy(W), torch.from_numpy(C), vec, torch.from_numpy(Y), torch.from_numpy(L), chunk
 
 
@@ -142,6 +142,10 @@ def main():
     ap.add_argument("--epochs", type=int, default=8)
     ap.add_argument("--extra", nargs="*", default=[], help="JSONL files with extra labelled text (see scripts/distil_label.py)")
     ap.add_argument("--out", default="tarnkappe/model")
+    ap.add_argument("--langs", nargs="+", default=None,
+                    help="languages of the generated text and the corpora (default: those of out/vectors.npz)")
+    ap.add_argument("--wikiner", type=int, default=15000, help="WikiNER sentences per language for fr / es (silver labels)")
+    ap.add_argument("--multiconer", type=int, default=5000, help="MultiCoNER sentences per language for fr / es (lower-case)")
     a = ap.parse_args()
     random.seed(0); np.random.seed(0); torch.manual_seed(0)
     rng = random.Random(0)
@@ -149,8 +153,13 @@ def main():
     t0 = time.time()
     vectors = Vectors(os.path.join(a.out, "vectors.npz"))
     tables = [torch.from_numpy(t) for t in vectors.tables]
+    langs = tuple(a.langs or vectors.langs)
+    romance = [l for l in ("fr", "es") if l in langs]
     informal = corpora.wnut("train") + corpora.btc("train")
     real = corpora.ewt("train") + corpora.germeval("train") + informal
+    for lang in romance:     # silver WikiNER is capped so it does not outweigh the gold corpora; MultiCoNER is lower-case
+        real += rng.sample(corpora.wikiner(lang, "train"), a.wikiner)
+        real += rng.sample(corpora.multiconer(lang, "train"), a.multiconer)
     real = casing_noise(corpora.join_neighbours(real, rng), rng)
     if a.extra:      # teacher-labelled text is formal; show the informal text twice so it keeps its weight
         real += casing_noise(corpora.join_neighbours(informal, rng), rng)
@@ -158,7 +167,8 @@ def main():
         extra = casing_noise(corpora.jsonl(path), rng)
         print(f"extra: {len(extra)} examples from {path}")
         real += extra
-    train = encode(real + data.make("train", a.synthetic) + data.make_presidio(a.presidio), vectors)
+    synthetic = a.synthetic * len(langs) // 2                     # the same amount per language as for en + de
+    train = encode(real + data.make("train", synthetic, langs=langs) + data.make_presidio(a.presidio), vectors)
     NER = ["PERSON", "ORG", "LOCATION"]
     tests = {
         "ewt_test (English web text)": (encode(corpora.ewt("test"), vectors), NER),
@@ -168,11 +178,18 @@ def main():
         "btc_test (tweets)": (encode(corpora.btc("test"), vectors), NER),
         "synthetic_new_phrasing (PII templates)": (encode(data.make("test", 3000), vectors), TYPES),
     }
+    for lang in romance:
+        tests[f"wikiner_{lang}_test (silver, Wikipedia)"] = (encode(random.Random(1).sample(corpora.wikiner(lang, "test"), 3000), vectors), NER)
+        tests[f"multiconer_{lang}_dev (gold, lower-case)"] = (encode(corpora.multiconer(lang, "dev"), vectors), NER)
+        tests[f"synthetic_{lang} (PII templates)"] = (encode(data.make("test", 1500, seed=11, langs=(lang,)), vectors), TYPES)
     dev = encode(corpora.ewt("dev") + corpora.germeval("dev") + corpora.wnut("dev") + corpora.btc("dev")[:1000]
-                 + data.make("test", 1500, seed=5), vectors)
-    print(f"data: {len(real)} real + {a.synthetic + a.presidio} synthetic train examples, {len(dev)} dev, {time.time() - t0:.0f}s")
+                 + data.make("test", 1500, seed=5)
+                 + sum((random.Random(2).sample(corpora.wikiner(l, "dev"), 1500) + data.make("test", 750, seed=5, langs=(l,))
+                        for l in romance), []), vectors)
+    print(f"languages {langs}; data: {len(real)} real + {synthetic + a.presidio} synthetic train examples, {len(dev)} dev, "
+          f"{time.time() - t0:.0f}s")
 
-    model = Tagger()
+    model = Tagger(vectors.dim)
     print("parameters:", sum(p.numel() for p in model.parameters()))
     steps = a.epochs * (len(train) // 64 + 1)
     opt = torch.optim.AdamW(model.parameters(), lr=3e-3, weight_decay=0.01)
@@ -204,15 +221,17 @@ def main():
     # first-name list used by the runtime to split PERSON into first / last name
     from faker import Faker
     names = set()
-    for loc in ["en_US", "en_GB", "de_DE", "de_AT"] + data.NAME_LOCALES:
+    belgian = ["nl_BE"] if "fr" in langs else []          # data.BelgianFaker takes Belgian names from nl_BE
+    for loc in [l for lang in langs for l in data.LOCALES[lang] if l != "fr_BE"] + belgian + data.NAME_LOCALES:
         f = Faker(loc); f.seed_instance(1)
         names |= {f.first_name().lower() for _ in range(4000)}
+    names |= data.first_names_extra()
     open(f"{a.out}/first_names.txt", "w", encoding="utf-8").write("\n".join(sorted(names)))
 
     # ---- ONNX export (batch of 1, variable length) + dynamic int8 quantisation ----
     model.eval()
     W, C, V = (torch.zeros(1, 7, dtype=torch.long), torch.zeros(1, 7, MAX_CHARS, dtype=torch.long),
-               torch.zeros(1, 7, VEC_DIM))
+               torch.zeros(1, 7, vectors.dim))
     torch.onnx.export(model, (W, C, V), f"{a.out}/tagger.onnx", input_names=["words", "chars", "vecs"],
                       output_names=["logits"], opset_version=17, dynamo=False,
                       dynamic_axes={"words": {1: "T"}, "chars": {1: "T"}, "vecs": {1: "T"}, "logits": {1: "T"}})

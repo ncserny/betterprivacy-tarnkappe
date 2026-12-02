@@ -17,7 +17,7 @@ except ImportError:                     # pragma: no cover
     phonenumbers = None
 
 # Countries whose national phone formats are recognised (international "+.." numbers always are).
-PHONE_REGIONS = ("DE", "AT", "CH", "GB", "US")
+PHONE_REGIONS = ("DE", "AT", "CH", "GB", "US", "FR", "ES", "BE")
 # Longest stretch of text given to the model at once (training texts were at most 400 tokens).
 MAX_TOKENS = 320
 
@@ -27,6 +27,20 @@ HERE = os.path.join(os.path.dirname(__file__), "model")
 EMAIL_RE = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9\-]+(?:\.[A-Za-z0-9\-]+)*\.[A-Za-z]{2,}")
 IBAN_RE = re.compile(r"\b[A-Z]{2}\d{2}(?: ?[A-Z0-9]{4}){2,7}(?: ?[A-Z0-9]{1,3})?\b")
 CARD_RE = re.compile(r"(?<!\d )(?<![\w.])[1-9](?:[ -]?\d){12,18}\b")   # no card number starts with 0
+# National identity numbers with a check digit or letter. Each is accepted only when the check passes.
+DNI_RE = re.compile(r"(?<![\w-])(?:\d{8}|[XYZ][- ]?\d{7})[- ]?[A-HJ-NP-TV-Z](?![\w-])")        # Spain: DNI, NIE (also the NIF of a person)
+NIR_RE = re.compile(r"(?<![\w+])[12][ .]?\d{2}[ .]?(?:0[1-9]|1[0-2]|[2-9]\d)[ .]?(?:\d{2}|2[AB])[ .]?\d{3}[ .]?\d{3}[ .]?\d{2}(?!\w)")  # France: NIR
+NRN_RE = re.compile(r"(?<![\w+.])\d{2}([.]?)\d{2}\1\d{2}[- .]?\d{3}[.]?\d{2}(?![\w.])")          # Belgium: national register number
+NRN_CUE = re.compile(r"(?i)(?:registre national|n[°o]\s*national|NISS|INSZ|rijksregister|num[ée]ro national)\D{0,12}$")
+# Company registration numbers. Not personal data, but written like phone numbers ("123 456 789", "0475.123.456"),
+# so they are recognised only to keep the phone, card and postcode rules off them.
+SIREN_RE = re.compile(r"(?<![\w.])\d{3}[ .]?\d{3}[ .]?\d{3}(?:[ .]?\d{5})?(?!\w|\.\d)")            # France: SIREN / SIRET
+SIREN_CUE = re.compile(r"(?i)(?:SIREN|SIRET|R\.?\s?C\.?\s?S\.?(?:\s+[\w' -]{2,30}?)?|immatricul\w*|RM|r[ée]pertoire des m[ée]tiers)"
+                       r"\W{0,6}(?:n[°o]\s*)?:?\s*$")
+SIREN_AFTER = re.compile(r"^\s*(?:R\.?\s?C\.?\s?S\.?|RM)\b")
+BCE_RE = re.compile(r"(?<![\w.])(?:BE\s?)?[01]?\d{3}[ .]?\d{3}[ .]?\d{3}(?!\w|\.\d)")
+BCE_CUE = re.compile(r"(?i)(?:entreprise|BCE|KBO|TVA|BTW|VAT|RPM|RPR|ondernemingsnummer|onderneming)\W{0,6}(?:n[°o]\s*)?:?\s*$")              # Belgium: company number
+AHV_RE = re.compile(r"(?<![\w.])756[.]?\d{4}[.]?\d{4}[.]?\d{2}(?![\w.])")                          # Switzerland: AHV/AVS number
 IPV4_RE = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
 EXT = r"(?:\s?(?:x|ext\.?)\s?\d{1,5})?"
 PHONE_RE = re.compile(r"(?<!\d )(?<![\w.])(?:\+|00)\d{1,3}[\s\-/.]?(?:\(?\d{1,5}\)?[\s\-/.]?){2,5}\d{2,4}" + EXT + r"(?!\w)")
@@ -36,12 +50,16 @@ PHONE2_RE = re.compile(r"(?<!\d )(?<![\w.\-])(?:\(\d{2,5}\)\s?\d{3,4}|\d{3}[-.]\
 PHONE3_RE = re.compile(r"(?<![\w.\-/])\+?\(?\d[\d\s().\-/]{5,20}\d(?![\w\-/])")
 PHONE_BEFORE = re.compile(r"(?i)(?:call(?: me)?(?: on| at)?|phone|tel\.?|telefon|telephone|mobile?|mobil|handy|cell|fax|"
                           r"whats\s?app|ruf(?:nummer)?|anrufen|erreichbar unter|contact(?: me)? (?:on|at)|"
+                          r"appel(?:ez|er|le)(?:[- ]moi| nous)?(?: au)?|joindre au|fixe|ligne directe|num[ée]ro(?: de t[ée]l[ée]phone)?|"
+                          r"ll[áa]m(?:a|e|enos|ame|anos)(?: al)?|llamar al|whatsapp al|n[úu]mero(?: de tel[ée]fono)?|tfno\.?|telf\.?|"
                           r"number|nummer|nr\.|contact|kontakt|customer (?:care|service|support)|support|hotline|helpline|service client|"
                           r"t[ée]l[ée]phone|t[ée]l\.?|telefono|tel[ée]fono|telefone|tlf\.?|puhelin|m[óo]vil|cellulare|portable|"
                           r"reach (?:us|me|the office|our office) at|ring(?: me| us)?(?: on| at)?)\s*[:#\[(]?\s*$")
 PHONE_AFTER = re.compile(r"(?i)^\s*-?\s*(?:office|fax|mobile|cell|home|work|tel|büro|privat)\b")
 
-TITLE_BEFORE = re.compile(r"(?i)(?:herr|frau|dr|prof|mr|mrs|ms|miss|sir|von|van|de)\.?\s+$")
+TITLE_BEFORE = re.compile(r"(?i)(?:herr|frau|dr|prof|mr|mrs|ms|miss|sir|von|van|de)\.?\s+$"
+                          r"|\b(?i:monsieur|madame|mademoiselle|mme|mlle|ma[îi]tre|se[ñn]ora?|se[ñn]orita|sra|srta|do[ñn]a|dña|don)\.?\s+$"
+                          r"|\b(?:M|Me|Sr|D|Dª)\.\s+$")
 
 
 def brand_not_person(text, s, lex):
@@ -76,7 +94,7 @@ def employer_slot(text, s):
 ZIP_SURE = re.compile(
     r"\b(?:[A-Z]{1,2}\d[A-Z\d]?\s?\d[A-Z]{2}"           # UK      NW1 6XE
     r"|[A-Z]\d[A-Z]\s?\d[A-Z]\d"                        # Canada  K1A 0B1
-    r"|(?:D|DE|A|AT|CH|F|B|NL|PL|DK|L)-\d{4,5}"           # prefixed D-10115
+    r"|(?:D|DE|A|AT|CH|F|FR|B|BE|E|ES|NL|PL|DK|L)-\d{4,5}"  # prefixed D-10115, CH-1204, B-4000
     r"|\d{5}-\d{4})\b")                                 # US ZIP+4
 # Formats that are just numbers: accepted only next to an address part or a keyword.
 ZIP_MAYBE = re.compile(
@@ -85,18 +103,26 @@ ZIP_MAYBE = re.compile(
     r"|\d{4}-\d{3}"                                     # Portugal 3610-114
     r"|\d{2}-\d{3}"                                     # Poland 53-320
     r"|\d{3}\s\d{2}"                                    # Sweden, Czechia 114 55
+    r"|\d{2}\.\d{3}"                                    # Spain, written with a thousands dot: 31.500 Tudela
     r"|\d{5}|\d{4}|\d{3})\b")
 ZIP_KEYWORD = re.compile(r"(?:PLZ|Postleitzahl|ZIP(?: code)?|Zip(?: code)?|zip(?: code)?|Postcode|postcode|"
-                         r"Postal code|postal code)\s*(?:[:#]|is|ist|lautet|=)?\s*$")
+                         r"Postal code|postal code|[Cc]ode postal|CP|C\.P\.|[Cc][óo]digo postal|[Cc][óo]d\. postal)"
+                         r"\s*(?:[:#]|is|ist|lautet|est|es|=)?\s*$")
 US_STATE = re.compile(r"\b(?:A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|"
                       r"O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY]),?\s$")
-GAP = re.compile(r"^[\s,;|·\-\"']{0,4}$")              # what may sit between a postcode and its neighbour
+GAP = re.compile(r"^[\s,;|·\-\"'()]{0,4}$")            # what may sit between a postcode and its neighbour
 # ... or, after a city, a state or country code: "Aalborg NO 9100", "Austin, TX 78701"
 GAP_CODE = re.compile(r"^[\s,;|·]{0,3}(?:[A-Z]{2,3}|nan)?[\s,;|·]{0,3}$")
 YEAR = re.compile(r"1\d{3}|20\d\d")                  # four digits that are likely a year
 
-TITLES = {"mr", "mrs", "ms", "miss", "dr", "prof", "herr", "herrn", "frau", "sir", "madam", "mx"}
-PARTICLES = {"von", "van", "de", "der", "den", "del", "della", "di", "da", "le", "la", "zu", "bin", "al", "el", "ten"}
+TITLES = {"mr", "mrs", "ms", "miss", "dr", "prof", "herr", "herrn", "frau", "sir", "madam", "mx",
+          "mme", "mlle", "monsieur", "madame", "mademoiselle", "maître", "docteur",                 # French
+          "sr", "sra", "srta", "señor", "señora", "señorita", "doña", "dña", "dra"}                 # Spanish
+# Single letters are initials as often as titles ("M. Smith", "D. Trump"), so they are never dropped from a name.
+# Written just before a name the model found, "M." / "Me" / "D." / "Dª" / lower-case "don" mark it as a surname.
+TITLE_MARK_BEFORE = re.compile(r"(?:\b(?:M|Me|D|Dª)\.|\bdon|\bdoña)\s*$")
+PARTICLES = {"von", "van", "de", "der", "den", "del", "della", "di", "da", "le", "la", "zu", "bin", "al", "el", "ten",
+             "du", "des", "dos"}
 # model label -> public label
 PUBLIC = {"ORG": "ORGANIZATION"}
 CONTEXT_BONUS = 0.2          # how much lower the company check's bar is after "worked at", "joined", "bei", "@"
@@ -104,12 +130,18 @@ CONTEXT_BONUS = 0.2          # how much lower the company check's bar is after "
 # ("jdoe-dev", "@jdoe", "max_1990").
 STREETISH = re.compile(r"(?i)(?:stra(?:ß|ss)e|str\.|gasse|weg|platz|allee|zeile|ufer|damm|ring|steig|chaussee|kai|"
                        r"street|st\.|avenue|ave\.?|road|rd\.?|lane|boulevard|blvd\.?|drive|dr\.?)(?:\s+\d+\w?(?:/\d+)?)?$")
+# French and Spanish put the street type first: "rue de la Paix", "Calle Mayor 5", "C/ Alcalá 45". Words that are also
+# English or company words ("Avenue", "Place", "Plaza", "Route") count only with a "de/du/des/del" after them.
+STREET_FIRST = re.compile(r"(?i)^(?:\d+\s*(?:bis|ter)?,?\s+)?(?:"
+                          r"(?:rue|boulevard|bd|allée|chemin|ch\.|impasse|quai|chaussée|drève|rte|calle|c/|avenida|avda\.?|"
+                          r"paseo|carretera|ctra\.?|camino|travesía|rambla|glorieta|callejón|pasaje|ronda)\s+\S"
+                          r"|(?:avenue|av\.|place|plaza|pza\.?|route|cours|square|passage|clos)\s+(?:de|du|des|del|de la|de los|de las|d')\b)")
 USERNAME = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
 
 
 def not_a_company(text, s):
     word = text[s["start"]:s["end"]]
-    if STREETISH.search(word):
+    if STREETISH.search(word) or STREET_FIRST.match(word):
         return True
     if s["start"] > 0 and text[s["start"] - 1] == "@":
         return True
@@ -137,6 +169,76 @@ def _iban_ok(s):
     return int(n) % 97 == 1
 
 
+def _dni_ok(s):
+    s = re.sub(r"[- ]", "", s.upper())
+    num = s[:-1].replace("X", "0").replace("Y", "1").replace("Z", "2")
+    return num.isdigit() and "TRWAGMYFPDXBNJZSQVHLCKE"[int(num) % 23] == s[-1]
+
+
+def _nir_ok(s):
+    s = re.sub(r"[ .]", "", s.upper())
+    body = s[:13].replace("2A", "19").replace("2B", "18")
+    return body.isdigit() and 97 - int(body) % 97 == int(s[13:])
+
+
+def _nrn_ok(s):
+    s = re.sub(r"\D", "", s)
+    body, check = int(s[:9]), int(s[9:])
+    if not (1 <= int(s[2:4]) <= 12 or s[2:4] == "00") or int(s[4:6]) > 31:
+        return False
+    return 97 - body % 97 == check or 97 - (2000000000 + body) % 97 == check     # born before / from 2000
+
+
+def _ahv_ok(s):
+    d = [int(c) for c in s if c.isdigit()]
+    return len(d) == 13 and (10 - sum(x * (3 if i % 2 else 1) for i, x in enumerate(d[:12])) % 10) % 10 == d[12]
+
+
+def _bce_ok(s):
+    d = re.sub(r"\D", "", s)
+    d = d.zfill(10) if len(d) == 9 else d
+    return len(d) == 10 and 97 - int(d[:8]) % 97 == int(d[8:])
+
+
+def company_id_spans(text):
+    """French SIREN/SIRET next to "SIREN", "RCS", "immatriculée" (or before "RCS"), and Belgian company numbers with a
+    valid mod-97 check. Returned only to keep other rules off them."""
+    out = []
+    for m in SIREN_RE.finditer(text):
+        if _luhn_any(m.group()) and (SIREN_CUE.search(text[max(0, m.start() - 50):m.start()]) or SIREN_AFTER.match(text[m.end():])):
+            out.append((m.start(), m.end()))
+    for m in BCE_RE.finditer(text):
+        # written "0475.123.456" or "BE 0475 123 456" it is a company number; plain digits only after a keyword,
+        # since a mobile number such as "0470 123 456" passes the check one time in 97
+        sure = "." in m.group() or m.group().startswith("BE")
+        if _bce_ok(m.group()) and (sure or BCE_CUE.search(text[max(0, m.start() - 40):m.start()])):
+            out.append((m.start(), m.end()))
+    return out
+
+
+def _luhn_any(s):
+    d = [int(c) for c in s if c.isdigit()][::-1]
+    return sum(d[0::2] + [sum(divmod(2 * x, 10)) for x in d[1::2]]) % 10 == 0
+
+
+def national_id_spans(text):
+    """Spanish DNI/NIE, French NIR, Belgian national register number and Swiss AHV number, checksum-verified.
+    A Belgian number written as eleven plain digits counts only after a keyword ("registre national", "NISS")."""
+    out = []
+    for rx, ok in ((DNI_RE, _dni_ok), (NIR_RE, _nir_ok), (AHV_RE, _ahv_ok)):
+        out += [(m.start(), m.end()) for m in rx.finditer(text) if ok(m.group())]
+    for m in NRN_RE.finditer(text):
+        plain = m.group().isdigit()
+        if _nrn_ok(m.group()) and (not plain or NRN_CUE.search(text[max(0, m.start() - 40):m.start()])):
+            out.append((m.start(), m.end()))
+    out.sort(key=lambda x: x[0] - x[1])
+    kept = []
+    for a, b in out:
+        if all(b <= x or a >= y for x, y in kept):
+            kept.append((a, b))
+    return sorted(kept)
+
+
 def regex_spans(text, regions=PHONE_REGIONS):
     out = []
     for m in EMAIL_RE.finditer(text):
@@ -144,19 +246,25 @@ def regex_spans(text, regions=PHONE_REGIONS):
     for m in IBAN_RE.finditer(text):
         if _iban_ok(m.group()):
             out.append(("IBAN", m.start(), m.end()))
+    ids = national_id_spans(text)
+    out += [("NATIONAL_ID", a, b) for a, b in ids]
+    ids = ids + company_id_spans(text)            # from here on: no phone or card inside an ID number
     for m in CARD_RE.finditer(text):
-        if _luhn(m.group()):
+        if _luhn(m.group()) and all(m.end() <= a or m.start() >= b for a, b in ids):
             out.append(("CREDIT_CARD", m.start(), m.end()))
     for m in IPV4_RE.finditer(text):
         out.append(("IP_ADDRESS", m.start(), m.end()))
+    not_id = lambda a, b: all(b <= x or a >= y for x, y in ids)
     for rx in (PHONE_RE, PHONE2_RE):       # clear formats only; the model covers the rest
         for m in rx.finditer(text):
-            if sum(c.isdigit() for c in m.group()) >= 8:
+            if sum(c.isdigit() for c in m.group()) >= 8 and not_id(m.start(), m.end()):
                 out.append(("PHONE", m.start(), m.end()))
     for m in PHONE3_RE.finditer(text):     # any format, when a phone word stands right next to it
         g = m.group().rstrip(" (-.")
         digits = sum(c.isdigit() for c in g)
         if not 7 <= digits <= 15 or re.fullmatch(r"(?:19|20)\d\d[-./]\d\d?[-./]\d\d?|\d\d?[-./]\d\d?[-./](?:19|20)?\d\d", g.strip()):
+            continue
+        if not not_id(m.start(), m.start() + len(g)):
             continue
         if PHONE_BEFORE.search(text[max(0, m.start() - 30):m.start()]) or PHONE_AFTER.match(text[m.start() + len(g):]):
             if not any(t == "PHONE" and a < m.start() + len(g) and b > m.start() for t, a, b in out):
@@ -165,9 +273,13 @@ def regex_spans(text, regions=PHONE_REGIONS):
         seen = {(a, b) for t, a, b in out if t == "PHONE"}
         for region in regions:
             for m in phonenumbers.PhoneNumberMatcher(text, region):
-                if (m.start, m.end) not in seen:
+                # " – " between digits separates two numbers in a list ("0470 12 34 56 – 02/512.34.56"), it is not
+                # part of one
+                if (m.start, m.end) not in seen and not_id(m.start, m.end) and not re.search(r"\s[–—]\s", m.raw_string):
                     seen.add((m.start, m.end))
                     out.append(("PHONE", m.start, m.end))
+    # "Ley 34/2002": a law number and its year are not a phone ("030/2002" with its leading zero may be one)
+    out = [(t, a, b) for t, a, b in out if not (t == "PHONE" and re.fullmatch(r"[1-9]\d{0,2}/(?:19|20)\d\d", text[a:b]))]
     return [{"type": t, "start": a, "end": b, "score": 1.0, "source": "regex"} for t, a, b in out]
 
 
@@ -197,6 +309,10 @@ def zip_spans(text, entities):
         alone = text[ls:le].strip() == num
         block = alone and any(abs(e["start"] - a) < 120 and text.count("\n", min(e["end"], a), max(e["start"], b)) <= 2
                               for e in places)
+        if re.fullmatch(r"\d{2}\.\d{3}", num):           # dotted: only right before a town ("12.500 habitantes" is not)
+            if ZIP_KEYWORD.search(before) or near_after:
+                out.append((a, b))
+            continue
         four = len(num) == 4 and num.isdigit()
         three = len(num) == 3 and num.isdigit()
         keyword = bool(ZIP_KEYWORD.search(before))
@@ -307,10 +423,11 @@ class Detector:
         parts = [(m.group(), s["start"] + m.start(), s["start"] + m.end())
                  for m in re.finditer(r"[^\s,]+", text[s["start"]:s["end"]])]
         had_title = False
-        while parts and parts[0][0].rstrip(".").lower() in TITLES:
+        while parts and (parts[0][0].rstrip(".").lower() in TITLES or parts[0][0] in ("don", "doña") and len(parts) > 1):
             parts.pop(0); had_title = True
-        before = re.search(r"(\w+)\.?\s*$", text[max(0, s["start"] - 24):s["start"]])   # a title just before the name
-        had_title = had_title or bool(before and before.group(1).lower() in TITLES)
+        window = text[max(0, s["start"] - 24):s["start"]]
+        before = re.search(r"(\w+)\.?\s*$", window)   # a title just before the name
+        had_title = had_title or bool(before and before.group(1).lower() in TITLES) or bool(TITLE_MARK_BEFORE.search(window))
         if not parts:
             return []
         mk = lambda typ, a, b: {"type": typ, "start": a, "end": b, "score": s["score"], "source": "model"}
@@ -321,12 +438,33 @@ class Detector:
             return [mk(typ, parts[0][1], parts[0][2])]
         if comma:                                   # "Last, First"
             return [mk("LAST_NAME", parts[0][1], parts[0][2]), mk("FIRST_NAME", parts[1][1], parts[-1][2])]
-        cut = len(parts) - 1                        # last name = final word, or from a particle ("van der ...")
+        # "DUPONT Marie": a surname of 3+ capital letters that is not itself a first name, then a written-out first name
+        caps = [bool(p[0].isupper() and re.search(r"[^\W\d_]{2}", p[0])) for p in parts]
+        last_word = parts[-1][0]
+        if (caps[0] and not caps[-1] and (len(parts[0][0]) >= 3 or parts[0][0].lower() in PARTICLES)
+                and parts[0][0].lower() not in self.first_names
+                and re.fullmatch(r"[^\W\d_][^\W\d_'-]+(?:-[^\W\d_]+)*", last_word) and self._is_first_name(last_word)):
+            k = caps.index(False) if False in caps else len(parts) - 1   # "DUPONT Marie", "DE LA FUENTE Ana": surname first
+            return [mk("LAST_NAME", parts[0][1], parts[k - 1][2]), mk("FIRST_NAME", parts[k][1], parts[-1][2])]
+        cut = None                                  # last name from a particle ("van der ...", "de la Fuente")
         for i in range(1, len(parts) - 1):
             if parts[i][0].lower() in PARTICLES:
                 cut = i
                 break
+        if cut is None:
+            # first name = the leading known first names and initials ("María José", "Jean-Pierre", "John F."), last name
+            # = the rest: Spanish and Portuguese double surnames stay together ("García López"). At least one word each.
+            run = 0
+            while run < len(parts) - 1 and self._is_first_name(parts[run][0]):
+                run += 1
+            cut = run or len(parts) - 1               # no known first name: last name = final word, as before
         return [mk("FIRST_NAME", parts[0][1], parts[cut - 1][2]), mk("LAST_NAME", parts[cut][1], parts[-1][2])]
+
+    def _is_first_name(self, w):
+        if re.fullmatch(r"[A-ZÀ-ÖØ-Þ]\.?", w):        # an initial
+            return True
+        w = w.rstrip(".").lower()
+        return w in self.first_names or ("-" in w and all(p in self.first_names for p in w.split("-") if p))
 
     # ---- public API ----
     def org_cut(self, profile):
@@ -363,8 +501,10 @@ class Detector:
         rx = regex_spans(text, self.phone_regions)
         rx.sort(key=lambda s: s["start"] - s["end"])       # longer regex hit wins
         model = self._model_spans(text, thr)
+        sure_zip = [(m.start(), m.end()) for m in ZIP_SURE.finditer(text)]
+        model = [s for s in model if not (s["type"] == "ZIP" and any(s["start"] < b and s["end"] > a for a, b in sure_zip))]
         for s in model:                                     # a street name is an address, not a company
-            if s["type"] == "ORG" and STREETISH.search(text[s["start"]:s["end"]]):
+            if s["type"] == "ORG" and (STREETISH.search(text[s["start"]:s["end"]]) or STREET_FIRST.match(text[s["start"]:s["end"]])):
                 s["type"] = "STREET"
         model = [s for s in model
                  if re.search(r"[^\W\d_]{2}", text[s["start"]:s["end"]])                    # not just "&", "B" or an emoji
@@ -380,11 +520,14 @@ class Detector:
         # "<Name> GmbH" is a company by rule, unless the tagger already has a longer company span around it
         rules = [r for r in legal_form_spans(text)
                  if not any(m["type"] == "ORG" and m["start"] <= r["start"] and m["end"] >= r["end"] for m in model)]
-        kept = []
+        # company registration numbers hold their place so that no phone, postcode or name is found inside them;
+        # they are dropped again below (not personal data)
+        kept = [{"type": "_COMPANY_ID", "start": a, "end": b} for a, b in company_id_spans(text)]
         for s in rx + rules + model:
             if all(s["end"] <= k["start"] or s["start"] >= k["end"] for k in kept):
                 kept.append(s)
         kept += zip_spans(text, kept)
+        kept = [s for s in kept if s["type"] != "_COMPANY_ID"]
         out = []
         for s in kept:
             if s["type"] == "PERSON" and split_names:

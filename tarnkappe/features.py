@@ -15,7 +15,8 @@ NEWLINE = "\n"
 WORD_BUCKETS = 30000      # hashed word vocabulary (id 0 = padding / unknown)
 CHAR_VOCAB = 320          # 0 pad, 1..255 latin-1, 256..319 hashed other chars
 MAX_CHARS = 20
-VEC_DIM = 600             # 300-d English + 300-d German pretrained vectors
+VEC_DIM = 600             # 300-d English + 300-d German pretrained vectors (v0.7 files); see Vectors.dim
+LEGACY_LANGS = ("en", "de")  # vectors.npz files without a "langs" entry hold these two
 
 TYPES = ["PERSON", "ORG", "LOCATION", "STREET", "ZIP", "EMAIL", "PHONE"]
 TAGS = ["O"] + [f"{p}-{t}" for t in TYPES for p in ("B", "I")]
@@ -35,27 +36,29 @@ def _char_id(c):
 
 
 class Vectors:
-    """Frozen pretrained word vectors (see scripts/export_vectors.py)."""
+    """Frozen pretrained word vectors, one table per language (see scripts/export_vectors.py)."""
 
     def __init__(self, path=DEFAULT_VECTORS):
         z = np.load(path)
+        self.langs = z["langs"].tobytes().decode("utf-8").split(",") if "langs" in z.files else list(LEGACY_LANGS)
         self.tables, self.index = [], []
-        for lang in ("en", "de"):
+        for lang in self.langs:
             words = z[f"{lang}_words"].tobytes().decode("utf-8").split("\n")
             self.index.append(dict(zip(words, z[f"{lang}_rows"].tolist())))
             self.tables.append(z[f"{lang}_table"].astype(np.float32))
+        self.dim = sum(t.shape[1] for t in self.tables)
 
     def ids(self, tokens):
-        """[T, 2] row ids (0 = unknown): exact match, then lower-case, then Title-case."""
-        out = np.zeros((len(tokens), 2), dtype=np.int64)
+        """[T, n_langs] row ids (0 = unknown): exact match, then lower-case, then Title-case."""
+        out = np.zeros((len(tokens), len(self.index)), dtype=np.int64)
         for i, t in enumerate(tokens):
             for k, idx in enumerate(self.index):
                 out[i, k] = idx.get(t) or idx.get(t.lower()) or idx.get(t.capitalize()) or 0
         return out
 
     def dense(self, ids):
-        """[..., 2] ids -> [..., 600] float32."""
-        return np.concatenate([self.tables[0][ids[..., 0]], self.tables[1][ids[..., 1]]], axis=-1)
+        """[..., n_langs] ids -> [..., dim] float32."""
+        return np.concatenate([tab[ids[..., k]] for k, tab in enumerate(self.tables)], axis=-1)
 
 
 def featurize(tokens):

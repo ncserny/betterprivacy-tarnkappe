@@ -16,11 +16,18 @@ BUSINESS = re.compile(
     r"\b(GmbH|AG|Unternehmen|Firma|Konzern|Verlag|Agentur|Start-?up|gegründet|Gründer|Geschäftsführer|Hersteller|Marke|"
     r"Tochtergesellschaft|Anbieter|Plattform|Website|Online-|Zeitung|Zeitschrift|Magazin|Sender|Software|Blog|"
     r"company|founded|founder|startup|CEO|Inc\.|Ltd|corporation|acquired|subsidiary|brand|publisher|newspaper|magazine|"
-    r"website|platform|software|agency|retailer|manufacturer|launched|investor|venture)\b")
+    r"website|platform|software|agency|retailer|manufacturer|launched|investor|venture|"
+    # French
+    r"SARL|SAS|entreprise|société|fondée?|fondateur|fondatrice|PDG|directeur général|filiale|marque|éditeur|quotidien|"
+    r"hebdomadaire|magazine|chaîne|plateforme|site web|logiciel|agence|fabricant|racheté|investisseur|start-up|"
+    # Spanish
+    r"S\.L|S\.A|empresa|compañía|fundada?|fundador|fundadora|consejero delegado|filial|marca|editorial|periódico|diario|"
+    r"revista|cadena|plataforma|sitio web|agencia|fabricante|adquirió|inversor)\b")
 
 if __name__ == "__main__":
     ap = argparse.ArgumentParser()
     ap.add_argument("parquet"); ap.add_argument("out"); ap.add_argument("--n", type=int, default=5500)
+    ap.add_argument("--business", type=float, default=0.6, help="share of paragraphs about companies, media, web services")
     a = ap.parse_args()
     rng = random.Random(7)
     biz, other = [], []
@@ -32,9 +39,9 @@ if __name__ == "__main__":
                 if "|" in p or p.count("  ") > 3:
                     continue
                 (biz if len(BUSINESS.findall(p)) >= 2 else other).append(p)
-        if len(biz) > a.n * 3 and len(other) > a.n * 3:
+        if len(biz) > a.n * 3 and (len(other) > a.n * 3 or a.business >= 1):
             break
-    picked = rng.sample(biz, min(len(biz), int(a.n * 0.6)))
+    picked = rng.sample(biz, min(len(biz), int(a.n * a.business)))
     picked += rng.sample(other, min(len(other), a.n - len(picked)))
     rng.shuffle(picked)
     with open(a.out, "w", encoding="utf-8") as f:

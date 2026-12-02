@@ -9,7 +9,8 @@ import os
 import re
 
 CODES = {"P": "PERSON", "O": "ORGANIZATION", "L": "LOCATION", "S": "STREET", "Z": "ZIP",
-         "E": "EMAIL", "T": "PHONE", "I": "IBAN", "C": "CREDIT_CARD", "A": "IP_ADDRESS"}
+         "E": "EMAIL", "T": "PHONE", "I": "IBAN", "C": "CREDIT_CARD", "A": "IP_ADDRESS",
+         "N": "NATIONAL_ID"}
 TO_CODE = {v: k for k, v in CODES.items()}
 TO_CODE.update({"FIRST_NAME": "P", "LAST_NAME": "P"})
 MARK = re.compile(r"\[\[([A-Z])\|(.+?)\]\]", re.S)

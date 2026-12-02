@@ -26,6 +26,10 @@ def main():
     det = Detector(model_dir)
     real = corpora.ewt("dev") + corpora.germeval("dev") + corpora.wnut("dev") + corpora.btc("dev")
     synth = data.make("test", 2500, seed=5)
+    import random
+    for lang in [l for l in ("fr", "es") if l in det.vectors.langs]:      # French / Spanish models: their dev data too
+        real += random.Random(2).sample(corpora.wikiner(lang, "dev"), 1500)
+        synth += data.make("test", 1250, seed=5, langs=(lang,))
     cache = []
     for text, spans in real + synth:
         toks, probs = det._probs(text)
