@@ -38,10 +38,15 @@ def _char_id(c):
 class Vectors:
     """Frozen pretrained word vectors, one table per language (see scripts/export_vectors.py).
 
-    About 1.8 million words point into the tables. They are kept as sorted 64-bit string hashes next to their row
-    numbers (12 bytes a word) instead of a Python dict (about 150 bytes a word), and the tables stay float16 as stored.
-    Python's string hash is only stable within one process, which is all the lookup needs. A collision between two
+    About 1.8 million words point into the tables. They are kept as sorted 64-bit hashes next to their row numbers
+    (12 bytes a word) instead of a Python dict (about 150 bytes a word), and the tables stay float16 as stored.
+    Python's hash is only stable within one process, which is all the lookup needs. A collision between two
     64-bit hashes is so unlikely that it is ignored.
+
+    The hash is taken of a word's UTF-8 bytes, not of the str. CPython hashes a str's internal buffer, and that
+    buffer is the same for two Latin-1 letters and for the one character whose 16-bit code they spell: hash("60") ==
+    hash("\u3036"), in every process. Up to v0.8.2 some forty words (the tables hold a few emoji and CJK characters)
+    shared a key that way, and which of the two rows a lookup returned depended on that run's sort order.
     """
 
     def __init__(self, path=DEFAULT_VECTORS):
@@ -49,7 +54,7 @@ class Vectors:
         self.langs = z["langs"].tobytes().decode("utf-8").split(",") if "langs" in z.files else list(LEGACY_LANGS)
         self.tables, self.keys, self.rows = [], [], []
         for lang in self.langs:
-            words = z[f"{lang}_words"].tobytes().decode("utf-8").split("\n")
+            words = z[f"{lang}_words"].tobytes().split(b"\n")            # stored as UTF-8, one word a line
             keys = np.fromiter(map(hash, words), dtype=np.int64, count=len(words))
             del words
             order = np.argsort(keys)
@@ -63,7 +68,7 @@ class Vectors:
         out = np.zeros((len(tokens), len(self.keys)), dtype=np.int64)
         if not tokens:
             return out
-        cand = np.array([[hash(t), hash(t.lower()), hash(t.capitalize())] for t in tokens], dtype=np.int64)
+        cand = np.array([[hash(f.encode("utf-8")) for f in (t, t.lower(), t.capitalize())] for t in tokens], dtype=np.int64)
         for k, (keys, rows) in enumerate(zip(self.keys, self.rows)):
             pos = np.minimum(np.searchsorted(keys, cand), len(keys) - 1)
             row = np.where(keys[pos] == cand, rows[pos], 0)            # [T, 3]
