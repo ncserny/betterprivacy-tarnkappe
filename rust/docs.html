@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer"><meta name="robots" content="noindex">
+<title>Tarnkappe API · BetterPrivacy</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#16332d;background:#f8faf6;font:16px/1.55 system-ui,sans-serif}
+main{width:min(1080px,93%);margin:auto;padding-bottom:50px}header,nav,.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+header{justify-content:space-between;border-bottom:1px solid #d5dfd9;padding:22px 0}
+a{color:#145944}header strong{letter-spacing:-.7px;font-size:21px}small{color:#3f695b}
+h1{font:clamp(36px,6vw,62px)/1.07 Georgia,serif;letter-spacing:-1.6px;margin:42px 0 15px}
+p{max-width:76ch;color:#46605b;margin:10px 0 25px}nav{gap:7px}button,input,textarea{font:inherit;border:1px solid #c8d6cf;border-radius:8px;padding:10px 14px;background:white;color:inherit}
+button{cursor:pointer;font-size:14px;font-weight:600}button:hover{border-color:#087456}button[aria-pressed=true],button[type=submit]{background:#105e4a;color:white}button:disabled{opacity:.6}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}article{padding:20px;border:1px solid #d5dfd9;border-radius:15px;background:white}
+article+article{background:#102f29;color:#f2fffa}code,pre,textarea{font:14px/1.6 ui-monospace,monospace}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;color:#b5f7de}textarea{width:100%;margin:12px 0;resize:vertical;min-height:200px;background:#fafcf9}
+input{width:100%;margin:6px 0 14px}label{font-size:14px;font-weight:600}#status{color:#bcf3dd}#method{color:#10634e;font-weight:bold}
+h2{font-size:18px;margin:24px 0 0}article p{font-size:14px;margin:14px 0 0}
+@media(max-width:740px){.grid{grid-template-columns:1fr}article{padding:14px}nav{gap:5px}button{padding:9px 11px}header{font-size:14px}}
+</style></head>
+<body><main>
+<header><strong>BetterPrivacy <small>/ Tarnkappe</small></strong><a href="/openapi.json">OpenAPI 3.1 ↗</a></header>
+<h1>Try the PII API</h1>
+<p>Choose an operation and run a synthetic example. This page sends the request to <strong id="host"></strong>. Use test data only. Review every result for missed personal information.</p>
+<nav aria-label="Operation"></nav>
+<h2><code id="method">POST</code> <code id="route"></code></h2>
+<p id="explain"></p>
+<div class="grid">
+<article><form autocomplete="off">
+<label for="body">Request body</label><textarea id="body" spellcheck="false" rows="9"></textarea>
+<label for="key">Bearer key</label>
+<input id="key" type="password" autocomplete="off" placeholder="Optional on local servers">
+<div class="row"><button type="submit">Run request →</button><button type="button" id="reset">Reset example</button></div>
+<p>16 KiB of text per request. JSON keys and numbers stay visible. Use strings for personal identifiers.</p>
+</form></article>
+<article><div class="row"><strong>Response</strong><span id="status" role="status"></span></div><pre id="result">Run a request to see its response.</pre></article>
+</div></main>
+<script>
+const $=id=>document.getElementById(id);
+$('host').textContent=location.origin;
+const sample={text:"Contact Laura Becker in Berlin at demo@example.org"};
+const ops=[
+ ['detect','Detect',sample,'Find entity types and offsets. Positions count Unicode characters, with the end excluded.'],
+ ['redact','Redact',sample,'Replace detected values with labels such as [PERSON] and [EMAIL].'],
+ ['pseudonymize','Pseudonymize',{text:"Email demo@example.org and copy demo@example.org."},'Identical values of the same type share a numbered label for this request only.'],
+ ['redact-json','JSON',{data:{email:"demo@example.org",orders:[{amount:42,paid:true}]}},'Mask nested string values in an object or array. Keys, numbers and booleans are preserved.'],
+ ['batch','Batch',{texts:["Email demo@example.org","Copy demo@example.org"],mode:"pseudonymize"},'Process 1–32 texts in order. Choose redact or pseudonymize for the whole batch.']
+];
+let active=0,version=0;
+function select(i){
+ active=i;version++;const [op,,data,desc]=ops[i];
+ $('route').textContent='/v1/pii/'+op;$('explain').textContent=desc;$('body').value=JSON.stringify(data,null,2);
+ $('status').textContent='';$('result').textContent='Run a request to see its response.';
+ document.querySelectorAll('nav button').forEach((el,j)=>el.setAttribute('aria-pressed',String(i===j)));
+}
+ops.forEach(([,label],i)=>{const b=document.createElement('button');b.textContent=label;b.onclick=()=>select(i);document.querySelector('nav').append(b)});
+$('reset').onclick=()=>select(active);select(1);
+document.querySelector('form').onsubmit=async ev=>{
+ ev.preventDefault();const token=++version,headers={'Content-Type':'application/json'};
+ if($('key').value)headers.Authorization='Bearer '+$('key').value;
+ const submit=document.querySelector('[type=submit]');submit.disabled=true;
+ $('result').textContent='';$('status').textContent='Sending…';
+ try{
+ const res=await fetch($('route').textContent,{method:'POST',headers,body:$('body').value,redirect:'error',cache:'no-store',credentials:'omit'});
+ const out=res.ok?JSON.stringify(await res.json(),null,2):({400:'Check JSON syntax.',401:'Enter a valid bearer key.',413:'Request too large.',422:'Check the format and input limits.',503:'Server busy. Try again.'})[res.status]||'Request failed.';
+ if(version===token){$('status').textContent='HTTP '+res.status;$('result').textContent=out}
+ }catch{if(version===token)$('status').textContent='Connection failed.'}finally{submit.disabled=false}
+};
+</script></body></html>

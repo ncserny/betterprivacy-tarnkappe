@@ -40,7 +40,7 @@ Configure the client with an absolute executable path and these two environment 
 }}}
 ```
 
-Tools accept one string field named text. detect_pii returns positions, redact_pii returns masked text and a count.
+The detect and redact tools accept one string field named text. detect_pii returns positions, redact_pii returns masked text and a count.
 
 ## LiteLLM text adapter
 
@@ -87,3 +87,23 @@ The preview checks IBAN, payment card, Spanish DNI/NIE, French NIR, Belgian nati
 ## Development benchmark
 
 On the 87 fictional English and German records in the repository challenge set, the updated Rust preview and Python reference each covered 353 of 370 marked values in full. Rust masked 457 additional non-space characters outside the labels, Python 442. The count ignores entity type and treats even one exposed non-space character as a miss. These examples informed rule changes, so use a separate holdout before making production accuracy claims.
+
+## Developer API
+
+Open [the local playground](http://127.0.0.1:8080/docs) after starting the server. It submits requests only to the same origin. The OpenAPI 3.1 description lives at /openapi.json. Older clients can still use /v1/detect and /v1/redact.
+
+| POST route | MCP tool | Request body |
+| --- | --- | --- |
+| /v1/pii/detect | detect_pii | `{"text":"Contact demo@example.org"}` |
+| /v1/pii/redact | redact_pii | `{"text":"Contact demo@example.org"}` |
+| /v1/pii/pseudonymize | pseudonymize_pii | `{"text":"Email demo@example.org or demo@example.org"}` |
+| /v1/pii/redact-json | redact_json | `{"data":{"email":"demo@example.org","amount":42}}` |
+| /v1/pii/batch | redact_batch | `{"texts":["demo@example.org","demo@example.org"],"mode":"pseudonymize"}` |
+
+The CLI also accepts `pseudonymize` on stdin. The two structured operations default to redact and accept mode pseudonymize. Numbering starts at 1 per entity type and restarts on every request. Exact strings classified alike share a label across a batch or document. No restoration map is returned or stored. Labels are display text and can coincide with existing text. Do not treat them as identity or authorization tokens.
+
+Batch size is 1–32. The total text budget is 16 KiB, with up to 128 string values and 16 levels of nesting. Send parsed objects or arrays to redact-json. JSON keys, numbers, booleans and nulls stay visible. Keep identifiers as strings. Common contact and address fields receive whole-value masking. Review any other content for misses. These endpoints are separate from web exposure scans.
+
+## Portable build
+
+Run `bash package.sh` from rust/ to create a platform-specific archive in target/. Extract the complete directory and invoke `./tarnkappe/tarnkappe serve` or `./tarnkappe/tarnkappe mcp`. The launcher locates the packaged binary, vocabulary, weights and ONNX Runtime. No Python installation is needed on the target machine. Linux x86-64 is tested. The macOS packaging path still needs a native build and verification before distribution.

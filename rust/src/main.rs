@@ -1,3 +1,5 @@
+mod spec;
+mod transform;
 use axum::{
     Json, Router,
     extract::{DefaultBodyLimit, State},
@@ -16,6 +18,9 @@ use tarnkappe::{Detector, Result};
 const MAX: usize = 16384;
 const GUARD: &str = "/beta/litellm_basic_guardrail_api";
 fn process(d: &mut Detector, op: &str, v: &Value) -> Result<Value> {
+    if matches!(op, "pseudonymize" | "batch" | "redact-json") {
+        return transform::run(d, op, v);
+    }
     if op == GUARD {
         let Some(texts) = v["texts"].as_array() else {
             return Err("missing texts".into());
@@ -103,7 +108,11 @@ async fn endpoint(
             .model
             .try_lock()
             .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
-        let op = uri.path().strip_prefix("/v1/").unwrap_or(uri.path());
+        let op = uri
+            .path()
+            .strip_prefix("/v1/pii/")
+            .or_else(|| uri.path().strip_prefix("/v1/"))
+            .unwrap_or(uri.path());
         process(&mut d, op, &v)
             .map(Json)
             .map_err(|_| StatusCode::UNPROCESSABLE_ENTITY)
@@ -121,7 +130,16 @@ async fn serve(d: Detector) -> Result<()> {
     {
         return Err("set a 32+ character TARNKAPPE_API_KEY".into());
     }
-    let app = Router::new()
+    let mut app = Router::new();
+    for (op, _, _) in spec::OPS {
+        app = app.route(&format!("/v1/pii/{op}"), post(endpoint));
+    }
+    let app = app
+        .route("/openapi.json", get(|| async { Json(spec::openapi()) }))
+        .route(
+            "/docs",
+            get(|| async { axum::response::Html(include_str!("../docs.html")) }),
+        )
         .route("/healthz", get(|| async { Json(json!({"status":"ok"})) }))
         .route("/v1/detect", post(endpoint))
         .route("/v1/redact", post(endpoint))
@@ -149,18 +167,18 @@ fn rpc(d: &mut Detector, v: Value) -> Option<Value> {
         }
         "ping" => json!({}),
         "tools/list" => {
-            json!({"tools":(["detect_pii","redact_pii"].map(|name| json!({"name":name,"description":if name=="detect_pii"{"Find possible personal data in plain text and return Unicode offsets"}else{"Mask detected personal data in plain text. Review results for missed values."},"inputSchema":{"type":"object","properties":{"text":{"type":"string"}},"required":["text"],"additionalProperties":false}})))})
+            let tools=spec::OPS.map(|(op,name,desc)|json!({"name":name,"description":desc,"inputSchema":spec::schema(op)}));
+            json!({"tools":tools})
         }
         "tools/call" => {
             let p = &v["params"];
-            let op = match p["name"].as_str() {
-                Some("detect_pii") => "detect",
-                Some("redact_pii") => "redact",
-                _ => {
-                    return Some(
-                        json!({"jsonrpc":"2.0","id":id,"error":{"code":-32602,"message":"Unknown tool"}}),
-                    );
-                }
+            let Some((op, _, _)) = spec::OPS
+                .iter()
+                .find(|(_, name, _)| Some(*name) == p["name"].as_str())
+            else {
+                return Some(
+                    json!({"jsonrpc":"2.0","id":id,"error":{"code":-32602,"message":"Unknown tool"}}),
+                );
             };
             match process(d, op, &p["arguments"]) {
                 Ok(x) => json!({"content":[{"type":"text","text":x.to_string()}]}),
@@ -180,8 +198,11 @@ fn rpc(d: &mut Detector, v: Value) -> Option<Value> {
 #[tokio::main]
 async fn main() -> Result<()> {
     let op = env::args().nth(1).unwrap_or_default();
-    if !matches!(op.as_str(), "detect" | "redact" | "serve" | "mcp") {
-        return Err("usage: tarnkappe detect|redact|serve|mcp".into());
+    if !matches!(
+        op.as_str(),
+        "detect" | "redact" | "pseudonymize" | "serve" | "mcp"
+    ) {
+        return Err("usage: tarnkappe detect|redact|pseudonymize|serve|mcp".into());
     }
     let path = env::var("TARNKAPPE_MODEL").unwrap_or_else(|_| "target/model".into());
     let mut d = Detector::load(Path::new(&path))?;

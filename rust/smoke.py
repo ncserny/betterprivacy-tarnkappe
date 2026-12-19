@@ -46,6 +46,21 @@ with subprocess.Popen([binary, 'serve'], env=dict(os.environ, PORT=port, BIND='1
         s='📩 Émail demo@example.org'
         r=call('/v1/detect',{'text':s})
         assert any(s[e['start']:e['end']]=='demo@example.org' for e in r['entities']), r
+        prefix='/v1/pii/'
+        assert len(call('/openapi.json')['paths'])==5
+        assert call(prefix+'redact',{'text':'demo@example.org'})['text']=='[EMAIL]'
+        r=call(prefix+'pseudonymize',{'text':'📩 demo@example.org, demo@example.org'})
+        assert r['text']=='📩 [EMAIL_1], [EMAIL_1]', r
+        r=call(prefix+'batch',{'texts':['a@example.org','b@example.org','a@example.org'],'mode':'pseudonymize'})
+        assert r=={'texts':['[EMAIL_1]','[EMAIL_2]','[EMAIL_1]'],'count':3}, r
+        assert call(prefix+'pseudonymize',{'text':'b@example.org'})['text']=='[EMAIL_1]'
+        r=call(prefix+'redact-json',{'data':{'invoice_id':42,'items':[{'email':'demo@example.org'},True,None,{'zip':'10625'}]}})
+        assert r=={'data':{'invoice_id':42,'items':[{'email':'[EMAIL]'},True,None,{'zip':'[ZIP]'}]},'count':2},r
+        call(prefix+'batch',{'texts':['x']*33},422)
+        call(prefix+'batch',{'texts':['x'*9000]*2},422)
+        call(prefix+'redact-json',{'data':['x']*129},422)
+        call(prefix+'redact-json',{'data':[], 'mode':'unsafe'},422)
+        call(prefix+'pseudonymize',{'text':'hi'},401,'bad')
         guard='/beta/litellm_basic_guardrail_api'
         assert call(guard,{'texts':['hello']})['action']=='NONE'
         assert call(guard,{'texts':['hello'],'images':['x']})['action']=='BLOCKED'
@@ -60,6 +75,6 @@ messages=[{'jsonrpc':'2.0','id':i,'method':m,'params':arg} for i,(m,arg) in enum
 messages.insert(1,{'jsonrpc':'2.0','method':'notifications/initialized'})
 output=subprocess.check_output([binary,'mcp'],input=''.join(json.dumps(m)+'\n' for m in messages),text=True)
 a,b,c=[json.loads(line)['result'] for line in output.splitlines()]
-assert a['serverInfo']['name']=='tarnkappe' and len(b['tools'])==2
+assert a['serverInfo']['name']=='tarnkappe' and len(b['tools'])==5
 assert json.loads(c['content'][0]['text'])['text']=='[EMAIL]'
 print('MCP initialize, discovery and redaction passed')
