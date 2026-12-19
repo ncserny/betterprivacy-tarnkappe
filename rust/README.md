@@ -70,6 +70,7 @@ cargo test --release --locked
 python3 smoke.py
 # With the Python reference dependencies installed
 PYTHONPATH=.. python3 compare.py
+PYTHONPATH=.. python3 challenge_score.py
 python3 -m venv target/litellm
 target/litellm/bin/pip install 'litellm[proxy]==1.114.2'
 PATH="$PWD/target/litellm/bin:$PATH" python3 test_litellm.py
@@ -82,3 +83,7 @@ The comparison uses 27 small examples. It keeps names together and maps ORGANIZA
 ## Known gaps
 
 The preview checks IBAN, payment card, Spanish DNI/NIE, French NIR, Belgian national register and Swiss AHV checksums. It also recognizes email (including %40), IPv4, common phone formats, postal codes and company suffixes. The Python phone library, name splitting, organization classifier, registration number exclusions and page profile remain outside this preview. Expect misses and false positives. Do not rely on this as the only privacy control. There is no restoration, credential scanner, hosted MCP or billing.
+
+## Development benchmark
+
+On the 87 fictional English and German records in the repository challenge set, the updated Rust preview and Python reference each covered 353 of 370 marked values in full. Rust masked 457 additional non-space characters outside the labels, Python 442. The count ignores entity type and treats even one exposed non-space character as a miss. These examples informed rule changes, so use a separate holdout before making production accuracy claims.

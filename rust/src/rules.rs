@@ -6,6 +6,9 @@ pub struct Rules {
     belgian_cue: Regex,
     zip: Regex,
     company: Regex,
+    possible_zip: Regex,
+    state: Regex,
+    gap: Regex,
 }
 
 fn digits(s: &str) -> impl DoubleEndedIterator<Item = u32> + '_ {
@@ -81,6 +84,8 @@ impl Rules {
             ("CH",r"\b756\.?[0-9]{4}\.?[0-9]{4}\.?[0-9]{2}\b"),
             ("CREDIT_CARD",r"\b[1-9](?:[ -]?[0-9]){12,18}\b"),
             ("ZIP",r"\b(?:[A-Z]{1,2}[0-9][A-Z0-9]?\s?[0-9][A-Z]{2}|[A-Z][0-9][A-Z]\s?[0-9][A-Z][0-9]|(?:D|DE|A|AT|CH|F|FR|B|BE|E|ES|NL|PL|DK|L)-[0-9]{4,5}|[0-9]{5}-[0-9]{4})\b"),
+            ("PHONE",r"(?:\([0-9]{2,5}\) ?[0-9]{3,4}|\b[0-9]{3}[-.][0-9]{3})[-. ][0-9]{4}\b"),
+            ("PHONE",r"\b0[0-9]{1,4} [0-9]{3,5} [0-9]{3,4}\b"),
             ("PHONE",r"(?:\+|\b00)[0-9](?:[ ()/.-]?[0-9]){7,14}\b"),
             ("PHONE",r"\b(?:0[1-9](?:[ .][0-9]{2}){4}|[6789][0-9]{2} [0-9]{3} [0-9]{3}|0[0-9]{1,4}[/ -][0-9]{3,8}(?:[ .-][0-9]{2}){0,2})\b")
         ].into_iter().map(|(k,r)|Ok((k,Regex::new(r)?))).collect::<Result<_>>()?;
@@ -89,8 +94,13 @@ impl Rules {
             zip: Regex::new(
                 r"(?i)\b(?:plz|postleitzahl|zip(?: code)?|postcode|code postal|código postal|c\.p\.)[ :\t]*([0-9]{4,5})\b",
             )?,
+            possible_zip: Regex::new(r"\b(?:[A-Z][0-9]{2} ?[A-Z0-9]{4}|[0-9]{4,5})\b")?,
+            state: Regex::new(
+                r"\b(?:A[LKZR]|C[AOT]|D[EC]|FL|GA|HI|I[ADLN]|K[SY]|LA|M[ADEINOST]|N[CDEHJMVY]|O[HKR]|PA|RI|S[CD]|T[NX]|UT|V[AT]|W[AIVY])\s+$",
+            )?,
+            gap: Regex::new(r#"^[\s,;|·\-"'()]{0,4}$"#)?,
             company: Regex::new(
-                r"\b(?:[\p{Lu}][\w’'&-]*[ \t]+(?:&[ \t]+)?){1,5}(?:GmbH & Co\. KG|GmbH|gGmbH|UG|AG|KG|GbR|LLC|Ltd|Inc|SARL|Sàrl|SASU|SAS|EURL|SELARL|SLU|SL|S\.L\.U\.|S\.L\.|ASBL|SRL|e\.V\.)(?:\b|$)",
+                r"\b(?:[\p{Lu}][\w’'&-]*[ \t]+(?:&[ \t]+)?){1,5}(?:GmbH & Co\. KG|GmbH|gGmbH|UG \(haftungsbeschränkt\)|UG|AG|KG|GbR|LLC|Ltd|Inc|SARL|Sàrl|SASU|SAS|EURL|SELARL|SLU|SL|S\.L\.U\.|S\.L\.|ASBL|SRL|e\.V\.)(?:\b|$|(?:[.,; \t]))",
             )?,
             belgian_cue: Regex::new(
                 r"(?i)(?:registre national|n[°o]\s*national|NISS|INSZ|rijksregister|num[ée]ro national)\D{0,12}$",
@@ -111,6 +121,48 @@ impl Rules {
                 && re.find(value).is_some_and(|m| m.as_str() == value)
                 && !national(kind, value)
         })
+    }
+    pub fn add_postcodes(&self, text: &str, spans: &mut Vec<Entity>) {
+        for m in self.possible_zip.find_iter(text) {
+            let (start, end) = (m.start(), m.end());
+            let before = &text[..start];
+            if before.ends_with(['#', '€', '$', '/', '-', ':', '.']) {
+                continue;
+            }
+            if spans.iter().any(|e| {
+                e.start < end
+                    && e.end > start
+                    && !(e.kind == "ZIP"
+                        || (m.as_str().starts_with(|c: char| c.is_ascii_uppercase())
+                            && e.start >= start
+                            && e.end <= end))
+            }) {
+                continue;
+            }
+            let is_four = m.len() == 4;
+            let state = m.len() == 5
+                && self.state.is_match(
+                    &before[before.ceil_char_boundary(before.len().saturating_sub(24))..],
+                );
+            let adjacent = spans.iter().any(|e| {
+                (e.kind == "LOCATION"
+                    && e.start >= end
+                    && e.start - end <= 16
+                    && self.gap.is_match(&text[end..e.start]))
+                    || (!is_four
+                        && matches!(e.kind, "LOCATION" | "STREET")
+                        && e.end <= start
+                        && start - e.end <= 16
+                        && self.gap.is_match(&text[e.end..start]))
+            });
+            if state || adjacent {
+                spans.push(Entity {
+                    kind: "ZIP",
+                    start,
+                    end,
+                });
+            }
+        }
     }
     pub fn find(&self, text: &str) -> Vec<Entity> {
         let mut out: Vec<Entity> = Vec::new();
@@ -138,7 +190,7 @@ impl Rules {
             out.push(Entity {
                 kind: "ORG",
                 start,
-                end: m.end(),
+                end: m.start() + m.as_str().trim_end_matches([' ', '\t', ',', ';']).len(),
             });
         }
         for &(kind, ref pattern) in &self.patterns {
@@ -191,6 +243,28 @@ impl Rules {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn address_context() {
+        let rules = Rules::new().unwrap();
+        let text = "01067 Dresden, order #12345";
+        let mut items = vec![Entity {
+            kind: "LOCATION",
+            start: 6,
+            end: 13,
+        }];
+        rules.add_postcodes(text, &mut items);
+        assert_eq!(items.len(), 2);
+        assert_eq!((items[1].kind, items[1].start, items[1].end), ("ZIP", 0, 5));
+        for n in ["(415) 555-0132", "020 7946 0455", "305-555-0127"] {
+            assert!(
+                rules
+                    .find(n)
+                    .iter()
+                    .any(|e| e.kind == "PHONE" && e.start == 0 && e.end == n.len())
+            );
+        }
+    }
+
     #[test]
     fn structured() {
         let r = Rules::new().unwrap();

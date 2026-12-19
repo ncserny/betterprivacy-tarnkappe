@@ -119,6 +119,7 @@ impl Detector {
         spans
             .retain(|e| e.kind != "PHONE" || !self.rules.invalid_identifier(&text[e.start..e.end]));
         spans.extend(self.rules.find(text));
+        self.rules.add_postcodes(text, &mut spans);
         Ok(render(text, spans))
     }
     // Internal offsets are UTF-8 bytes. Expose Unicode scalar offsets at the API boundary.
