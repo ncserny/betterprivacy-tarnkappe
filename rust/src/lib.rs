@@ -1,4 +1,5 @@
 //! CPU inference for the four-language Tarnkappe 0.8.2 tagger.
+mod rules;
 use ort::{session::Session, value::Tensor};
 use regex::Regex;
 use serde::Serialize;
@@ -9,25 +10,31 @@ const TYPES: [&str; 7] = [
 ];
 
 struct Vocabulary {
-    rows: HashMap<Box<str>, usize>,
+    words: Vec<u8>,
+    index: Vec<(u32, u32)>,
     table: Vec<f32>,
 }
 impl Vocabulary {
     fn load(dir: &Path, lang: &str) -> Result<Self> {
-        let words = fs::read_to_string(dir.join(format!("{lang}.words")))?;
-        let bytes = fs::read(dir.join(format!("{lang}.rows")))?;
-        let mut rows = HashMap::with_capacity(bytes.len() / 4);
-        let (indices, remainder) = bytes.as_chunks::<4>();
-        let mut chunks = indices.iter();
-        for w in words.split('\n') {
-            let row = u32::from_le_bytes(*chunks.next().ok_or("missing row")?) as usize;
-            if row > 20000 {
+        let words = fs::read(dir.join(format!("{lang}.lex")))?;
+        let bytes = fs::read(dir.join(format!("{lang}.idx")))?;
+        let (records, remainder) = bytes.as_chunks::<8>();
+        let mut index = Vec::with_capacity(records.len());
+        let mut offset = 0;
+        for pair in records {
+            let end = u32::from_le_bytes(pair[..4].try_into()?);
+            let row = u32::from_le_bytes(pair[4..].try_into()?);
+            if row > 20000 || end < offset {
                 return Err("invalid vector index".into());
             }
-            rows.insert(w.into(), row);
+            index.push((end, row));
+            offset = end;
+        }
+        if offset as usize != words.len() || !remainder.is_empty() {
+            return Err("vocabulary size mismatch".into());
         }
         let data = fs::read(dir.join(format!("{lang}.f32")))?;
-        if data.len() != 20001 * 300 * 4 || !remainder.is_empty() || chunks.len() != 0 {
+        if data.len() != 20001 * 300 * 4 {
             return Err("vector size mismatch".into());
         }
         let table = data
@@ -36,7 +43,32 @@ impl Vocabulary {
             .iter()
             .map(|x| f32::from_le_bytes(*x))
             .collect();
-        Ok(Self { rows, table })
+        Ok(Self {
+            words,
+            index,
+            table,
+        })
+    }
+    fn lookup(&self, word: &str) -> usize {
+        let at = |i: usize| {
+            let start = if i == 0 {
+                0
+            } else {
+                self.index[i - 1].0 as usize
+            };
+            &self.words[start..self.index[i].0 as usize]
+        };
+        let mut lo = 0;
+        let mut hi = self.index.len();
+        while lo < hi {
+            let mid = lo + (hi - lo) / 2;
+            match at(mid).cmp(word.as_bytes()) {
+                std::cmp::Ordering::Less => lo = mid + 1,
+                std::cmp::Ordering::Greater => hi = mid,
+                std::cmp::Ordering::Equal => return self.index[mid].1 as usize,
+            }
+        }
+        0
     }
 }
 #[derive(Serialize, Debug)]
@@ -55,7 +87,7 @@ pub struct Detector {
     session: Session,
     vocab: Vec<Vocabulary>,
     token: Regex,
-    rules: Vec<(&'static str, Regex)>,
+    rules: rules::Rules,
     thresholds: [f32; 7],
 }
 impl Detector {
@@ -79,34 +111,22 @@ impl Detector {
             vocab,
             thresholds,
             token: Regex::new(r"[\p{L}\p{N}_]+|[^\p{L}\p{N}_\s]|\n+")?,
-            rules: vec![
-                ("EMAIL", Regex::new(r"(?i)[\w.+%-]+@[\w-]+(?:\.[\w-]+)+")?),
-                (
-                    "IBAN",
-                    Regex::new(r"(?i)\b(?:DE\d{2}(?:[ ]?\d){18}|AT\d{2}(?:[ ]?\d){16})\b")?,
-                ),
-                ("IP_ADDRESS", Regex::new(r"\b(?:\d{1,3}\.){3}\d{1,3}\b")?),
-                ("PHONE", Regex::new(r"\+\d(?:[ ().-]?\d){7,14}\b")?),
-            ],
+            rules: rules::Rules::new()?,
         })
     }
     pub fn analyze(&mut self, text: &str) -> Result<Report> {
         let mut spans = self.model(text)?;
-        for (kind, rule) in &self.rules {
-            for m in rule.find_iter(text) {
-                spans.push(Entity {
-                    kind,
-                    start: m.start(),
-                    end: m.end(),
-                });
-            }
-        }
+        spans
+            .retain(|e| e.kind != "PHONE" || !self.rules.invalid_identifier(&text[e.start..e.end]));
+        spans.extend(self.rules.find(text));
         Ok(render(text, spans))
     }
     // Internal offsets are UTF-8 bytes. Expose Unicode scalar offsets at the API boundary.
     pub fn model(&mut self, text: &str) -> Result<Vec<Entity>> {
         let tokens: Vec<_> = self.token.find_iter(text).collect();
         let mut spans: Vec<Entity> = Vec::new();
+        // Only store row indices for the duration of this call.
+        let mut cache: HashMap<&str, [usize; 4]> = HashMap::new();
         let mut start = 0;
         while start < tokens.len() {
             let mut end = (start + 320).min(tokens.len());
@@ -140,17 +160,20 @@ impl Detector {
                         256 + v % 64
                     };
                 }
-                let lower = raw.to_lowercase();
-                let mut it = raw.chars();
-                let title =
-                    it.next().unwrap().to_uppercase().to_string() + &it.as_str().to_lowercase();
-                for v in &self.vocab {
-                    let row = [raw, &lower, &title]
-                        .iter()
-                        .filter_map(|s| v.rows.get(*s))
-                        .copied()
-                        .find(|&x| x != 0)
-                        .unwrap_or(0);
+                let rows = cache.entry(raw).or_insert_with(|| {
+                    let lower = raw.to_lowercase();
+                    let mut it = raw.chars();
+                    let title =
+                        it.next().unwrap().to_uppercase().to_string() + &it.as_str().to_lowercase();
+                    std::array::from_fn(|k| {
+                        [raw, &lower, &title]
+                            .into_iter()
+                            .map(|w| self.vocab[k].lookup(w))
+                            .find(|&r| r != 0)
+                            .unwrap_or(0)
+                    })
+                });
+                for (v, &row) in self.vocab.iter().zip(rows.iter()) {
                     vectors.extend_from_slice(&v.table[row * 300..row * 300 + 300]);
                 }
             }

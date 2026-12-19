@@ -8,3 +8,5 @@ cp target/pack/lib/python*/site-packages/onnxruntime/capi/libonnxruntime.so.* ta
 cargo build --release --locked
 export ORT_DYLIB_PATH="$PWD/target/model/libonnxruntime.so"
 echo 'Contact us at demo@example.org' | target/release/tarnkappe redact | grep -F '[EMAIL]'
+cargo test --release --locked
+python3 smoke.py

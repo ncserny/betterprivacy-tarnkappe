@@ -59,8 +59,26 @@ guardrails:
       unreachable_fallback: fail_closed
 ```
 
-The smoke test checks the HTTP contract directly. Verify the gateway version, authentication and payload extraction with a mock upstream before use. Only the texts array is inspected. Restrict this preview to plain text without tools, images, files or structured data.
+LiteLLM sends x-api-key on this route. The remaining protected endpoints require bearer authentication. Only the texts array is inspected. Restrict this preview to plain text without tools, images, files or structured data.
+
+### Reproduce the checks
+
+After building, run these from the rust directory. Use a separate environment for LiteLLM.
+
+```sh
+cargo test --release --locked
+python3 smoke.py
+# With the Python reference dependencies installed
+PYTHONPATH=.. python3 compare.py
+python3 -m venv target/litellm
+target/litellm/bin/pip install 'litellm[proxy]==1.114.2'
+PATH="$PWD/target/litellm/bin:$PATH" python3 test_litellm.py
+```
+
+The proxy test uses temporary credentials and local ports 18401 and 18402. It checks the complete upstream body for a leaked synthetic email, verifies blocking for a serialized JSON object, then stops the detector and ensures the mock receives no further calls. Expected negative tests produce LiteLLM error logs. The test uses no external model provider. Production gateway logging must be reviewed separately.
+
+The comparison uses 27 small examples. It keeps names together and maps ORGANIZATION to ORG. Agreement with the reference on these examples measures regression coverage, not accuracy on customer data.
 
 ## Known gaps
 
-The preview uses the raw model plus patterns for email, international phone, IPv4 and German/Austrian IBAN candidates. It lacks Python's full checksum validation, phone library, name splitting, organization filters, page profile and national ID rules. Expect misses and false positives. Do not rely on this as the only privacy control. There is no restoration, credential scanner, hosted MCP or billing.
+The preview checks IBAN, payment card, Spanish DNI/NIE, French NIR, Belgian national register and Swiss AHV checksums. It also recognizes email (including %40), IPv4, common phone formats, postal codes and company suffixes. The Python phone library, name splitting, organization classifier, registration number exclusions and page profile remain outside this preview. Expect misses and false positives. Do not rely on this as the only privacy control. There is no restoration, credential scanner, hosted MCP or billing.

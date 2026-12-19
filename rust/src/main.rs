@@ -22,7 +22,7 @@ fn process(d: &mut Detector, op: &str, v: &Value) -> Result<Value> {
         };
         if texts.is_empty()
             || texts.len() > 32
-            || ["images", "tool_calls", "files", "audio"]
+            || ["images", "tools", "tool_calls", "files", "audio"]
                 .iter()
                 .any(|k| !v[k].is_null() && v[k] != json!([]))
         {
@@ -81,10 +81,21 @@ async fn endpoint(
     headers: HeaderMap,
     body: axum::body::Bytes,
 ) -> std::result::Result<Json<Value>, StatusCode> {
-    if let Some(key) = app.auth
-        && headers.get("authorization").map(|v| v.as_bytes()) != Some(key.as_bytes())
-    {
-        return Err(StatusCode::UNAUTHORIZED);
+    if let Some(key) = app.auth {
+        let bearer = headers
+            .get("authorization")
+            .and_then(|v| v.as_bytes().strip_prefix(b"Bearer "));
+        // LiteLLM's generic guardrail sends x-api-key. Restrict it to that route.
+        let supplied = bearer.or_else(|| {
+            if uri.path() == GUARD {
+                headers.get("x-api-key").map(|v| v.as_bytes())
+            } else {
+                None
+            }
+        });
+        if supplied != Some(key.as_bytes()) {
+            return Err(StatusCode::UNAUTHORIZED);
+        }
     }
     let v: Value = serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
     tokio::task::spawn_blocking(move || {
@@ -105,10 +116,8 @@ async fn serve(d: Detector) -> Result<()> {
     let port = env::var("PORT")
         .unwrap_or_else(|_| "8080".into())
         .parse::<u16>()?;
-    let auth = env::var("TARNKAPPE_API_KEY")
-        .ok()
-        .map(|s| format!("Bearer {s}"));
-    if auth.as_ref().is_some_and(|s| s.trim().len() < 39) || (host != "127.0.0.1" && auth.is_none())
+    let auth = env::var("TARNKAPPE_API_KEY").ok();
+    if auth.as_ref().is_some_and(|s| s.trim().len() < 32) || (host != "127.0.0.1" && auth.is_none())
     {
         return Err("set a 32+ character TARNKAPPE_API_KEY".into());
     }

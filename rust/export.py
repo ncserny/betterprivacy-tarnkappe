@@ -16,5 +16,13 @@ with np.load(model / 'vectors.npz') as data:
         table = data[lang + '_table']
         assert table.shape == (20001, 300)
         table.astype('<f4').tofile(out / (lang + '.f32'))
-        data[lang + '_words'].tofile(out / (lang + '.words'))
-        data[lang + '_rows'].astype('<u4').tofile(out / (lang + '.rows'))
+        # One sorted byte buffer per language eliminates millions of heap strings.
+        words = data[lang + '_words'].tobytes().split(b'\n')
+        rows = data[lang + '_rows']
+        assert len(words) == len(rows)
+        order = sorted(range(len(words)), key=words.__getitem__)
+        (out / (lang + '.lex')).write_bytes(b''.join(words[i] for i in order))
+        index = np.empty((len(words), 2), dtype='<u4')
+        index[:, 0] = np.cumsum([len(words[i]) for i in order])
+        index[:, 1] = rows[order]
+        index.tofile(out / (lang + '.idx'))
