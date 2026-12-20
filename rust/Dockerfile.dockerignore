@@ -1,0 +1,16 @@
+**
+!LICENSE
+!NOTICE
+!tarnkappe/model/LICENSE
+!tarnkappe/model/tagger.int8.onnx
+!tarnkappe/model/thresholds.json
+!tarnkappe/model/vectors.npz
+!rust/Cargo.toml
+!rust/Cargo.lock
+!rust/README.md
+!rust/docs.html
+!rust/src/*.rs
+!rust/build.sh
+!rust/package.sh
+!rust/export.py
+!rust/smoke.py

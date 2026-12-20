@@ -1,0 +1,41 @@
+services:
+  detector:
+    image: tarnkappe:local
+    platform: linux/amd64
+    build:
+      context: ../..
+      dockerfile: rust/Dockerfile
+    environment:
+      TARNKAPPE_API_KEY: ${BETTERPRIVACY_API_KEY:?Generate a local secret first}
+    read_only: true
+    cap_drop: [ALL]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/healthz"]
+      interval: 3s
+      timeout: 2s
+      retries: 20
+    networks: [private]
+  upstream:
+    image: python:3.12-slim-bookworm
+    user: "65532:65532"
+    command: ["python", "-B", "/mock.py"]
+    volumes: ["./mock.py:/mock.py:ro"]
+    networks: [private]
+  proxy:
+    build: .
+    environment:
+      LITELLM_MASTER_KEY: ${LITELLM_MASTER_KEY:?Generate a proxy key first}
+      BETTERPRIVACY_BASE_URL: http://detector:8080
+      BETTERPRIVACY_API_KEY: ${BETTERPRIVACY_API_KEY:?Generate a local secret first}
+      DEMO_UPSTREAM: http://upstream:8000/v1
+    ports: ["127.0.0.1:4000:4000"]
+    depends_on:
+      detector:
+        condition: service_healthy
+      upstream:
+        condition: service_started
+    networks: [private, ingress]
+networks:
+  private:
+    internal: true
+  ingress: {}
