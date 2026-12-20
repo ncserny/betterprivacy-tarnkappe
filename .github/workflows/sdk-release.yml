@@ -69,7 +69,7 @@ jobs:
             --title "BetterPrivacy SDKs $version" --notes "Server-side TypeScript and Python clients with one-use local restoration. See sdk/ for examples." dist/*
   npm:
     needs: package
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'Publish @betterprivacy/sdk 0.2.0 to npm'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'Check npm identity and BetterPrivacy scope access'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -82,44 +82,11 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Publish the verified SDK
-        run: |
-          test -f betterprivacy-sdk-0.2.0.tgz
-          npm publish --access public --ignore-scripts ./betterprivacy-sdk-0.2.0.tgz
+      - name: Check npm identity and scope visibility
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-      - name: Verify unauthenticated installation and package integrity
-        env:
-          NODE_AUTH_TOKEN: ''
         run: |
-          expected=$(openssl dgst -sha512 -binary betterprivacy-sdk-0.2.0.tgz | openssl base64 -A)
-          cd "$(mktemp -d)"
-          unset NPM_CONFIG_USERCONFIG NODE_AUTH_TOKEN
-          for i in {1..10}; do
-            if npm install --ignore-scripts --no-audit --no-fund @betterprivacy/sdk@0.2.0; then break; fi
-            sleep 6
-          done
-          test "sha512-$expected" = "$(npm view @betterprivacy/sdk@0.2.0 dist.integrity)"
-          npm view @betterprivacy/sdk dist-tags
-          node --input-type=module <<'JS'
-          import { BetterPrivacy } from '@betterprivacy/sdk';
-          import assert from 'node:assert/strict';
-          const client = new BetterPrivacy({baseUrl:'http://127.0.0.1:8080'});
-          for (const method of ['redact','detect','pseudonymize','batch','redactJson','protect']) {
-            assert.equal(typeof client[method], 'function');
-          }
-          console.log('SDK installation, integrity and exports verified');
-          JS
-  pypi:
-    needs: package
-    if: github.ref == 'refs/heads/main' && inputs.registry == 'pypi'
-    runs-on: ubuntu-24.04
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v4
-        with:
-          name: betterprivacy-sdks
-          path: dist
-      - run: rm dist/*.tgz
-      - uses: pypa/gh-action-pypi-publish@release/v1
+          set -eu
+          account=$(npm whoami)
+          if [[ "$account" == "betterprivacy" ]]; then echo "Personal scope matches"; else echo "Organization scope needed"; fi
+          npm org ls betterprivacy "$account" --json | node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log("Role:",Object.values(r).filter(x=>["owner","admin","developer","member"].includes(x)).join()||"unknown")})'
