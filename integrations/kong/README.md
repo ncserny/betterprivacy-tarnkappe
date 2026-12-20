@@ -38,3 +38,8 @@ From the repository root on Linux x86-64 run the integration test with Docker Co
 docker build -t tarnkappe:local -f rust/Dockerfile .
 bash integrations/kong/test.sh
 ```
+
+## Installing a preview package
+
+Download the .all.rock and SHA256SUMS from the [integration release](https://github.com/ncserny/betterprivacy-tarnkappe/releases/tag/integrations-v0.1.0).
+Verify the package checksum and run `luarocks install ./kong-plugin-betterprivacy-0.1.0-1.all.rock` on each self-managed node using Kong's LuaRocks tree. This replaces the file copy step above. Configure the plugin and restart Kong as described above.
