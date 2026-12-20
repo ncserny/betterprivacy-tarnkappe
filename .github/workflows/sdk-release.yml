@@ -2,7 +2,7 @@ name: BetterPrivacy SDK packages
 on:
   push:
     branches: [main]
-    paths: ['sdk/preview-version']
+    paths: ['sdk/preview-version', '.github/workflows/sdk-release.yml']
   pull_request:
     paths: ['sdk/**', '.github/workflows/sdk-release.yml']
   workflow_dispatch:
@@ -21,6 +21,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: b1493caaa66b9499d2269dc3a77309dcb9355fa0
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -44,7 +45,7 @@ jobs:
           path: dist/
   github:
     needs: package
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' && github.event.before != 'b1493caaa66b9499d2269dc3a77309dcb9355fa0'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -69,7 +70,7 @@ jobs:
             --title "BetterPrivacy SDKs $version" --notes "Server-side TypeScript and Python clients with one-use local restoration. See sdk/ for examples." dist/*
   npm:
     needs: package
-    if: github.ref == 'refs/heads/main' && inputs.registry == 'npm'
+    if: github.ref == 'refs/heads/main' && (inputs.registry == 'npm' || (github.event_name == 'push' && github.event.before == 'b1493caaa66b9499d2269dc3a77309dcb9355fa0'))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -82,7 +83,7 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: npm publish --access public ./*.tgz
+      - run: npm publish --access public ./betterprivacy-sdk-0.2.1.tgz
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
   pypi:
