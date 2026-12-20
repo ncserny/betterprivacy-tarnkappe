@@ -1,0 +1,36 @@
+services:
+  detector:
+    image: tarnkappe:local
+    environment:
+      TARNKAPPE_API_KEY: ${TARNKAPPE_API_KEY:?local test key required}
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:8080/healthz"]
+      interval: 3s
+      retries: 20
+  upstream:
+    image: python:3.12-slim-bookworm
+    command: ["python", "-B", "/mock.py"]
+    volumes: ["../../examples/litellm/mock.py:/mock.py:ro"]
+  kong:
+    image: kong:3.9
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
+    environment:
+      KONG_DATABASE: "off"
+      KONG_DECLARATIVE_CONFIG: /tmp/demo.yml
+      KONG_PLUGINS: bundled,betterprivacy
+      KONG_ADMIN_LISTEN: "off"
+      KONG_NGINX_HTTP_CLIENT_BODY_BUFFER_SIZE: 64k
+    volumes:
+      - ./handler.lua:/usr/local/share/lua/5.1/kong/plugins/betterprivacy/handler.lua:ro
+      - ./schema.lua:/usr/local/share/lua/5.1/kong/plugins/betterprivacy/schema.lua:ro
+      - ${DEMO_FILE:?run test.sh}:/tmp/demo.yml:ro
+    ports: ["127.0.0.1:18084:8000"]
+    depends_on:
+      detector:
+        condition: service_healthy
+      upstream:
+        condition: service_started

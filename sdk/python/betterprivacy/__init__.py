@@ -5,6 +5,7 @@ import math
 import os
 from typing import Any, Literal, TypedDict
 from urllib.parse import urlsplit
+from .reversible import ProtectedText, protect as _protect
 
 Mode = Literal["redact", "pseudonymize"]
 Document = dict[str, Any] | list[Any]
@@ -99,3 +100,6 @@ class BetterPrivacy:
 
     def batch(self, texts: list[str], mode: Mode = "redact") -> Batch:
         return self._post("batch", {"texts": texts, "mode": mode})
+
+    def protect(self, text: str) -> ProtectedText:
+        return _protect(text, self.detect(text))

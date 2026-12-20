@@ -1,11 +1,11 @@
 name: Tarnkappe Rust and LiteLLM
 on:
   pull_request:
-    paths: ['sdk/**', 'rust/**', 'examples/litellm/**', 'tarnkappe/model/**', '.github/workflows/tarnkappe.yml']
+    paths: ['integrations/kong/**', 'sdk/**', 'rust/**', 'examples/litellm/**', 'tarnkappe/model/**', '.github/workflows/tarnkappe.yml']
   push:
     branches: [main]
     tags: ['rust-v*']
-    paths: ['sdk/**', 'rust/**', 'examples/litellm/**', 'tarnkappe/model/**', '.github/workflows/tarnkappe.yml']
+    paths: ['integrations/kong/**', 'sdk/**', 'rust/**', 'examples/litellm/**', 'tarnkappe/model/**', '.github/workflows/tarnkappe.yml']
   workflow_dispatch:
 
 permissions:
@@ -37,6 +37,8 @@ jobs:
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Build, test and simulate detector outage
         run: bash examples/litellm/test.sh
+      - name: Verify the Kong chat plugin
+        run: bash integrations/kong/test.sh
       - name: Extract tested binary, model, notices and image
         run: |
           mkdir -p dist

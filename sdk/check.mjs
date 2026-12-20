@@ -14,3 +14,13 @@ for (const [instance, payload, expected] of [[new BetterPrivacy({baseUrl}), [ema
     error instanceof BetterPrivacyError && error.status === expected && !error.message.includes(email));
 }
 console.log("TypeScript SDK passed");
+
+const original = "📩 " + email + ", " + email;
+const first = await client.protect(original);
+const second = await client.protect(original);
+assert(!JSON.stringify(first).includes(email));
+assert.notEqual(first.text, second.text);
+assert.equal(first.text.split(", ")[0].slice(3), first.text.split(", ")[1]);
+assert.equal(first.restore(first.text + second.text), original + second.text);
+second.close();
+for (const item of [first, second]) assert.throws(() => item.restore(item.text), BetterPrivacyError);

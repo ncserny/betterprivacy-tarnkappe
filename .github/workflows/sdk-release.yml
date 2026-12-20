@@ -1,0 +1,100 @@
+name: BetterPrivacy SDK packages
+on:
+  push:
+    branches: [main]
+    paths: ['sdk/preview-version']
+  pull_request:
+    paths: ['sdk/**', '.github/workflows/sdk-release.yml']
+  workflow_dispatch:
+    inputs:
+      registry:
+        type: choice
+        description: Registry to publish from main
+        options: [build-only, npm, pypi]
+        default: build-only
+        required: true
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and verify SDK packages
+        run: |
+          mkdir -p dist
+          cp LICENSE sdk/typescript/
+          cp LICENSE sdk/python/
+          (cd sdk/typescript && npm install --no-audit --no-fund && npm pack --pack-destination ../../dist)
+          npm publish --dry-run --access public ./dist/*.tgz
+          python -m pip install build twine
+          python -m build --outdir dist sdk/python
+          twine check --strict dist/*.whl dist/*.tar.gz
+      - uses: actions/upload-artifact@v4
+        with:
+          name: betterprivacy-sdks
+          path: dist/
+  github:
+    needs: package
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: betterprivacy-sdks
+          path: dist
+      - name: Publish installable SDK preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version=$(cat sdk/preview-version)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          test -f "dist/betterprivacy-sdk-$version.tgz"
+          test -f "dist/betterprivacy_sdk-$version-py3-none-any.whl"
+          (cd dist && sha256sum *.whl *.tar.gz *.tgz > SHA256SUMS)
+          gh release create "sdk-v$version" --target "$GITHUB_SHA" --prerelease \
+            --title "BetterPrivacy SDKs $version" --notes "Server-side TypeScript and Python clients with one-use local restoration. See sdk/ for examples." dist/*
+  npm:
+    needs: package
+    if: github.ref == 'refs/heads/main' && inputs.registry == 'npm'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: betterprivacy-sdks
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm publish --access public ./*.tgz
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+  pypi:
+    needs: package
+    if: github.ref == 'refs/heads/main' && inputs.registry == 'pypi'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: betterprivacy-sdks
+          path: dist
+      - run: rm dist/*.tgz
+      - uses: pypa/gh-action-pypi-publish@release/v1
