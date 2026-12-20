@@ -17,6 +17,24 @@ python3 smoke.py
 
 The build converts the vector tables and copies ONNX Runtime from its Linux wheel. Deploy the executable **and** the model directory, including notices and the shared library. Python is only needed for packaging, tests and training. Code is Apache-2.0, model weights are CC BY-SA 4.0. Preserve upstream runtime and third-party notices when redistributing.
 
+## Docker
+
+Build from the repository root on Linux x86-64. The image includes the model, ONNX Runtime and notices. It runs as a non-root user and requires a key to serve on the container network.
+
+```sh
+docker build --platform linux/amd64 -f rust/Dockerfile -t tarnkappe:local .
+export TARNKAPPE_API_KEY="$(openssl rand -hex 32)"
+docker run --rm -d --name tarnkappe --read-only --cap-drop ALL \
+  -e TARNKAPPE_API_KEY -p 127.0.0.1:8080:8080 tarnkappe:local
+curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:8080/healthz
+curl -fsS http://127.0.0.1:8080/v1/pii/redact \
+  -H "Authorization: Bearer $TARNKAPPE_API_KEY" \
+  -H 'Content-Type: application/json' -d '{"text":"Email demo@example.org"}'
+docker stop tarnkappe
+```
+
+For stdin or MCP use `docker run --rm -i --network none tarnkappe:local redact` or replace `redact` with `mcp`. See the [LiteLLM Compose example](../examples/litellm/README.md) for a complete proxy test.
+
 ## REST
 
 Run `target/release/tarnkappe serve` in the same shell. By default only 127.0.0.1:8080 is bound. Set PORT and BIND to override. Non-loopback binding requires TARNKAPPE_API_KEY (32+ characters). Use a random secret and HTTPS outside the local machine. For the [hosted BetterPrivacy API](https://betterprivacy.me/developers), use a [project key](https://betterprivacy.me/developers/keys) and the `/v1/pii/` routes in the [API reference](https://api.betterprivacy.me/docs).

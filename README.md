@@ -30,7 +30,7 @@ data in a text so it can be flagged or hidden.
 | --- | --- |
 | Call the hosted API from an app or agent | [BetterPrivacy for Developers](https://betterprivacy.me/developers) · [API keys](https://betterprivacy.me/developers/keys) · [API reference](https://api.betterprivacy.me/docs) |
 | Keep text on your machine | [Rust CLI, HTTP server and MCP over stdio](rust/README.md) |
-| Inspect text before LiteLLM forwards it | [LiteLLM guardrail setup](rust/README.md#litellm-text-adapter) |
+| Inspect text before LiteLLM forwards it | [LiteLLM setup and Docker Compose test](examples/litellm/README.md) |
 | Use the Python detector or train the model | [Python quick start](#quick-start) · [Training and evaluation](#train-and-evaluate) |
 
 ### Hosted BetterPrivacy API
@@ -45,6 +45,10 @@ curl -fsS https://api.betterprivacy.me/v1/pii/redact \
 ```
 
 For remote MCP, use `https://api.betterprivacy.me/mcp` with Streamable HTTP and the same bearer token. REST and MCP share a project quota. See the [developer docs](https://betterprivacy.me/developers/docs) and [OpenAPI schema](https://api.betterprivacy.me/openapi.json).
+
+### Docker and LiteLLM
+
+Run `bash examples/litellm/test.sh` from the repository root to verify redaction with a real LiteLLM proxy and a local mock provider. No external model key is needed. See the [Compose guide](examples/litellm/README.md) for requirements and the [standalone Docker instructions](rust/README.md#docker).
 
 ### Local Rust preview
 

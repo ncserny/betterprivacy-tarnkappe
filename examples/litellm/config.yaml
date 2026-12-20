@@ -1,0 +1,19 @@
+general_settings:
+  master_key: os.environ/LITELLM_MASTER_KEY
+  disable_spend_logs: true
+model_list:
+  - model_name: demo
+    litellm_params:
+      model: openai/gpt-4o-mini
+      api_base: os.environ/DEMO_UPSTREAM
+      api_key: local-test-only
+guardrails:
+  - guardrail_name: betterprivacy
+    litellm_params:
+      guardrail: generic_guardrail_api
+      mode: pre_call
+      default_on: true
+      api_base: os.environ/BETTERPRIVACY_BASE_URL
+      api_key: os.environ/BETTERPRIVACY_API_KEY
+      fail_on_error: true
+      unreachable_fallback: fail_closed
