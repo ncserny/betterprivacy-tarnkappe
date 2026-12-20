@@ -11,7 +11,8 @@ assert.deepEqual((await client.redactJson({email, id: 42})).data, {email: "[EMAI
 assert.deepEqual((await client.batch([email, email], "pseudonymize")).texts, ["[EMAIL_1]", "[EMAIL_1]"]);
 for (const [instance, payload, expected] of [[new BetterPrivacy({baseUrl}), [email], 401], [client, [], 422]]) {
   await assert.rejects(instance.batch(payload), error =>
-    error instanceof BetterPrivacyError && error.status === expected && !error.message.includes(email));
+    error instanceof BetterPrivacyError && error.status === expected && !error.message.includes(email) &&
+      error.message.includes(expected === 401 ? "API key" : "input type"));
 }
 console.log("TypeScript SDK passed");
 
