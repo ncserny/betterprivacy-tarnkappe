@@ -2,7 +2,7 @@ name: BetterPrivacy SDK packages
 on:
   push:
     branches: [main]
-    paths: ['sdk/preview-version', '.github/workflows/sdk-release.yml']
+    paths: ['sdk/preview-version']
   pull_request:
     paths: ['sdk/**', '.github/workflows/sdk-release.yml']
   workflow_dispatch:
@@ -21,7 +21,6 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: dde0cf41386860bd17e50f673b33eb4f38f3581e
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
@@ -45,7 +44,7 @@ jobs:
           path: dist/
   github:
     needs: package
-    if: github.event_name == 'push' && github.event.before != 'dde0cf41386860bd17e50f673b33eb4f38f3581e'
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -88,7 +87,7 @@ jobs:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
   pypi:
     needs: package
-    if: github.ref == 'refs/heads/main' && (inputs.registry == 'pypi' || (github.event_name == 'push' && github.event.before == 'dde0cf41386860bd17e50f673b33eb4f38f3581e'))
+    if: github.ref == 'refs/heads/main' && inputs.registry == 'pypi'
     runs-on: ubuntu-24.04
     permissions:
       id-token: write
@@ -97,8 +96,5 @@ jobs:
         with:
           name: betterprivacy-sdks
           path: dist
-      - run: |
-          rm dist/*.tgz
-          test -f dist/betterprivacy_sdk-0.2.1-py3-none-any.whl
-          test -f dist/betterprivacy_sdk-0.2.1.tar.gz
+      - run: rm dist/*.tgz
       - uses: pypa/gh-action-pypi-publish@release/v1
