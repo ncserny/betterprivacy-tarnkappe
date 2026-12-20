@@ -2,7 +2,7 @@ name: BetterPrivacy SDK packages
 on:
   push:
     branches: [main]
-    paths: ['sdk/preview-version']
+    paths: ['.github/workflows/sdk-release.yml']
   pull_request:
     paths: ['sdk/**', '.github/workflows/sdk-release.yml']
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
           path: dist/
   github:
     needs: package
-    if: github.event_name == 'push'
+    if: false
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -69,7 +69,7 @@ jobs:
             --title "BetterPrivacy SDKs $version" --notes "Server-side TypeScript and Python clients with one-use local restoration. See sdk/ for examples." dist/*
   npm:
     needs: package
-    if: github.ref == 'refs/heads/main' && inputs.registry == 'npm'
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'Publish @betterprivacy/sdk 0.2.0 to npm'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -82,9 +82,34 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - run: npm publish --access public ./*.tgz
+      - name: Publish the verified SDK
+        run: |
+          test -f betterprivacy-sdk-0.2.0.tgz
+          npm publish --access public --ignore-scripts ./betterprivacy-sdk-0.2.0.tgz
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+      - name: Verify unauthenticated installation and package integrity
+        env:
+          NODE_AUTH_TOKEN: ''
+        run: |
+          expected=$(openssl dgst -sha512 -binary betterprivacy-sdk-0.2.0.tgz | openssl base64 -A)
+          cd "$(mktemp -d)"
+          unset NPM_CONFIG_USERCONFIG NODE_AUTH_TOKEN
+          for i in {1..10}; do
+            if npm install --ignore-scripts --no-audit --no-fund @betterprivacy/sdk@0.2.0; then break; fi
+            sleep 6
+          done
+          test "sha512-$expected" = "$(npm view @betterprivacy/sdk@0.2.0 dist.integrity)"
+          npm view @betterprivacy/sdk dist-tags
+          node --input-type=module <<'JS'
+          import { BetterPrivacy } from '@betterprivacy/sdk';
+          import assert from 'node:assert/strict';
+          const client = new BetterPrivacy({baseUrl:'http://127.0.0.1:8080'});
+          for (const method of ['redact','detect','pseudonymize','batch','redactJson','protect']) {
+            assert.equal(typeof client[method], 'function');
+          }
+          console.log('SDK installation, integrity and exports verified');
+          JS
   pypi:
     needs: package
     if: github.ref == 'refs/heads/main' && inputs.registry == 'pypi'
