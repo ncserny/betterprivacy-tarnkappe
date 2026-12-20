@@ -1,0 +1,26 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.ncserny/betterprivacy",
+  "title": "BetterPrivacy",
+  "description": "Detect, mask and pseudonymize personal data with Tarnkappe in English, German, French and Spanish.",
+  "version": "0.1.0",
+  "websiteUrl": "https://betterprivacy.me/developers",
+  "repository": {
+    "url": "https://github.com/ncserny/betterprivacy-tarnkappe",
+    "source": "github"
+  },
+  "remotes": [{
+    "type": "streamable-http",
+    "url": "https://api.betterprivacy.me/mcp",
+    "headers": [{
+      "name": "Authorization",
+      "description": "Bearer token from https://betterprivacy.me/developers/keys",
+      "isRequired": true,
+      "isSecret": true,
+      "value": "Bearer {api_key}",
+      "variables": {
+        "api_key": {"description": "BetterPrivacy API key", "isRequired": true, "isSecret": true}
+      }
+    }]
+  }]
+}
