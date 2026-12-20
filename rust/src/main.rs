@@ -14,6 +14,7 @@ use std::{
     sync::{Arc, Mutex},
 };
 use tarnkappe::{Detector, Result};
+use tokio::sync::Semaphore;
 
 const MAX: usize = 16384;
 const GUARD: &str = "/beta/litellm_basic_guardrail_api";
@@ -78,6 +79,8 @@ fn structured(s: &str) -> bool {
 #[derive(Clone)]
 struct App {
     model: Arc<Mutex<Detector>>,
+    capacity: Arc<Semaphore>,
+    turn: Arc<Semaphore>,
     auth: Option<String>,
 }
 async fn endpoint(
@@ -103,7 +106,22 @@ async fn endpoint(
         }
     }
     let v: Value = serde_json::from_slice(&body).map_err(|_| StatusCode::BAD_REQUEST)?;
+    // Bound the queue after input validation. Wait asynchronously so bursts don't occupy
+    // blocking threads. One detector per process, with at most 15 waiters.
+    let slot = app
+        .capacity
+        .try_acquire_owned()
+        .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
+    let turn = tokio::time::timeout(
+        std::time::Duration::from_secs(8),
+        app.turn.acquire_owned(),
+    )
+    .await
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?
+    .map_err(|_| StatusCode::SERVICE_UNAVAILABLE)?;
     tokio::task::spawn_blocking(move || {
+        // Cancellation of a caller must not release an in-flight detector.
+        let _permits = (slot, turn);
         let mut d = app
             .model
             .try_lock()
@@ -147,6 +165,8 @@ async fn serve(d: Detector) -> Result<()> {
         .layer(DefaultBodyLimit::max(65536))
         .with_state(App {
             model: Arc::new(Mutex::new(d)),
+            capacity: Arc::new(Semaphore::new(16)),
+            turn: Arc::new(Semaphore::new(1)),
             auth,
         });
     axum::serve(
