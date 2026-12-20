@@ -15,6 +15,7 @@ for instance, payload, expected in [(BetterPrivacy(base_url=url), [email], 401),
         instance.batch(payload)
     except BetterPrivacyError as exc:
         assert exc.status == expected and email not in str(exc)
+        assert ("API key" if expected == 401 else "input type") in str(exc)
     else:
         raise AssertionError("Expected HTTP failure")
 print("Python SDK passed")

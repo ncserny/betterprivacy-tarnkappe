@@ -29,6 +29,7 @@ data in a text so it can be flagged or hidden.
 | If you want to… | Start here |
 | --- | --- |
 | Call the hosted API from an app or agent | [BetterPrivacy for Developers](https://betterprivacy.me/developers) · [API keys](https://betterprivacy.me/developers/keys) · [API reference](https://api.betterprivacy.me/docs) |
+| Check latency, usage and API errors | [Operations and benchmarks](ops/README.md) |
 | Keep text on your machine | [Rust CLI, HTTP server and MCP over stdio](rust/README.md) |
 | Inspect text before LiteLLM forwards it | [LiteLLM setup and Docker Compose test](examples/litellm/README.md) |
 | Protect chat requests in Kong Gateway | [Kong plugin and test](integrations/kong/README.md) |

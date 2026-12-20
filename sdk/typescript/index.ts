@@ -11,6 +11,16 @@ export class BetterPrivacyError extends Error {
   }
 }
 
+const hints: Partial<Record<number, string>> = {
+  400: "Check the JSON request.",
+  401: "Check the API key and whether it was revoked.",
+  403: "Use a server-side client and check access.",
+  413: "Reduce the request size.",
+  422: "Check the operation, input type and text limits.",
+  429: "Check the minute limit and monthly quota before retrying.",
+  503: "Privacy check unavailable. Keep the original text private and back off.",
+};
+
 const hosted = "https://api.betterprivacy.me";
 
 export class BetterPrivacy {
@@ -45,7 +55,8 @@ export class BetterPrivacy {
       });
       if (response.status !== 200) {
         await response.body?.cancel();
-        throw new BetterPrivacyError("BetterPrivacy HTTP " + response.status, response.status);
+        const hint = hints[response.status] ?? "Check the API documentation.";
+        throw new BetterPrivacyError("BetterPrivacy HTTP " + response.status + ". " + hint, response.status);
       }
       const result = await response.json();
       if (!result || typeof result !== "object" || Array.isArray(result)) {

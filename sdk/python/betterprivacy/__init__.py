@@ -37,6 +37,17 @@ class MaskedDocument(TypedDict):
     count: int
 
 
+_HINTS = {
+    400: "Check the JSON request.",
+    401: "Check the API key and whether it was revoked.",
+    403: "Use a server-side client and check access.",
+    413: "Reduce the request size.",
+    422: "Check the operation, input type and text limits.",
+    429: "Check the minute limit and monthly quota before retrying.",
+    503: "Privacy check unavailable. Keep the original text private and back off.",
+}
+
+
 class BetterPrivacyError(Exception):
     def __init__(self, message: str, status: int | None = None):
         super().__init__(message)
@@ -76,7 +87,8 @@ class BetterPrivacy:
             connection.request("POST", "/v1/pii/" + operation, body, headers)
             response = connection.getresponse()
             if response.status != 200:
-                raise BetterPrivacyError(f"BetterPrivacy HTTP {response.status}", response.status)
+                hint = _HINTS.get(response.status, "Check the API documentation.")
+                raise BetterPrivacyError(f"BetterPrivacy HTTP {response.status}. {hint}", response.status)
             result = json.loads(response.read())
             if not isinstance(result, dict):
                 raise BetterPrivacyError("Invalid BetterPrivacy response")
