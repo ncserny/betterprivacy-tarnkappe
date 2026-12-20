@@ -37,7 +37,19 @@ data in a text so it can be flagged or hidden.
 
 ### Developer SDKs
 
-Install the [Python client](sdk/python/) or [TypeScript client](sdk/typescript/) from source.
+Install the server SDKs from [PyPI](https://pypi.org/project/betterprivacy-sdk/) or [npm](https://www.npmjs.com/package/@betterprivacy/sdk). Both have a 0.2.1 release.
+
+```sh
+python -m pip install betterprivacy-sdk
+npm install @betterprivacy/sdk
+```
+
+- [OpenAI, Anthropic, LangChain and Vercel AI SDK examples](examples/providers/)
+- [Self-hosted n8n development node](integrations/n8n/)
+- [MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ncserny%2Fbetterprivacy/versions/latest)
+- [Four-language detector smoke test](eval/comparison/)
+
+
 Use `protect` to restore exact placeholders locally once per response. Both clients support `detect`, `redact`, `pseudonymize`, `batch` and JSON masking
 (`redact_json` in Python, `redactJson` in TypeScript). The default endpoint sends text to
 BetterPrivacy. To keep text local, set the loopback origin and pass your local key explicitly.
