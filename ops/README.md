@@ -97,3 +97,14 @@ From the repository root after `bash rust/build.sh`, run in a subshell.
   python3 ops/benchmark.py
 )
 ```
+
+### Optional hosted proxy test
+
+On a trusted Linux x86-64 Docker Compose v2 host with ports 4000 and 18084 free,
+run `bash ops/gateways.sh --hosted` before revocation. Allow three more requests.
+Use a separate disposable key if the first one has already been revoked.
+Only invented messages go to BetterPrivacy. A local mock checks the exact
+redacted text and verifies two upstream calls in total. The script tears
+down both proxies on exit. Docker administrators can inspect the environment
+while it runs, so revoke the key after testing. Use `--local` with the
+`tarnkappe:local` image to rehearse without a live key.
