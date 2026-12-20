@@ -18,3 +18,18 @@ for instance, payload, expected in [(BetterPrivacy(base_url=url), [email], 401),
     else:
         raise AssertionError("Expected HTTP failure")
 print("Python SDK passed")
+
+original = "📩 " + email + ", " + email
+first = client.protect(original)
+second = client.protect(original)
+assert email not in first.text and first.text != second.text
+assert first.text.split(", ")[0][2:] == first.text.split(", ")[1]
+assert first.restore(first.text + second.text) == original + second.text
+second.close()
+for item in (first, second):
+    try:
+        item.restore(item.text)
+    except RuntimeError:
+        pass
+    else:
+        raise AssertionError("Expected closed mapping")

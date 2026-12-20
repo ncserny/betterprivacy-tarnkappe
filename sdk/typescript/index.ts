@@ -77,4 +77,58 @@ export class BetterPrivacy {
   batch(texts: string[], mode: Mode = "redact") {
     return this.#post<{ texts: string[]; count: number }>("batch", { texts, mode });
   }
+
+  async protect(text: string): Promise<ProtectedText> {
+    const { entities, has_pii } = await this.detect(text);
+    if (!Array.isArray(entities) || has_pii !== Boolean(entities.length)) {
+      throw new BetterPrivacyError("Invalid detection result");
+    }
+    const chars = Array.from(text);
+    const scope = crypto.randomUUID().replaceAll("-", "");
+    const labels = new Map<string, string>();
+    const values = new Map<string, string>();
+    const chunks: string[] = [];
+    let cursor = 0;
+    for (const entity of entities) {
+      const { start, end, type } = entity;
+      if (!Number.isInteger(start) || !Number.isInteger(end) || start < cursor ||
+          end <= start || end > chars.length || typeof type !== "string" || !/^[A-Z_]+$/.test(type)) {
+        throw new BetterPrivacyError("Invalid detection span");
+      }
+      const original = chars.slice(start, end).join("");
+      const identity = type + ":" + original;
+      let label = labels.get(identity);
+      if (!label) {
+        label = `[BP_${scope}_${type}_${labels.size + 1}]`;
+        labels.set(identity, label);
+        values.set(label, original);
+      }
+      chunks.push(chars.slice(cursor, start).join(""), label);
+      cursor = end;
+    }
+    chunks.push(chars.slice(cursor).join(""));
+    return new ProtectedText(chunks.join(""), values);
+  }
+}
+
+export class ProtectedText {
+  readonly #deadline = performance.now() + 300000;
+  #values?: Map<string, string>;
+
+  constructor(readonly text: string, values: Map<string, string>) {
+    this.#values = values;
+  }
+
+  close() {
+    this.#values = undefined;
+  }
+
+  restore(response: string): string {
+    const values = this.#values;
+    this.close();
+    if (!values || performance.now() >= this.#deadline) {
+      throw new BetterPrivacyError("Restoration closed or expired");
+    }
+    return response.replace(/\[BP_[a-f0-9]{32}_[A-Z_]+_[0-9]+\]/g, token => values.get(token) ?? token);
+  }
 }
