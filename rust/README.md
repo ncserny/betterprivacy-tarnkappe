@@ -19,14 +19,14 @@ The build converts the vector tables and copies ONNX Runtime from its Linux whee
 
 ## REST
 
-Run `target/release/tarnkappe serve` in the same shell. By default only 127.0.0.1:8080 is bound. Set PORT and BIND to override. Non-loopback binding requires TARNKAPPE_API_KEY (32+ characters). Use a random secret and HTTPS outside the local machine. The Render preview uses a separate key stored in the service environment.
+Run `target/release/tarnkappe serve` in the same shell. By default only 127.0.0.1:8080 is bound. Set PORT and BIND to override. Non-loopback binding requires TARNKAPPE_API_KEY (32+ characters). Use a random secret and HTTPS outside the local machine. For the [hosted BetterPrivacy API](https://betterprivacy.me/developers), use a [project key](https://betterprivacy.me/developers/keys) and the `/v1/pii/` routes in the [API reference](https://api.betterprivacy.me/docs).
 
 ```sh
-curl -sS http://127.0.0.1:8080/v1/redact -H 'Content-Type: application/json' \
+curl -sS http://127.0.0.1:8080/v1/pii/redact -H 'Content-Type: application/json' \
   -d '{"text":"Send a receipt to demo@example.org"}'
 ```
 
-Use the same body for POST /v1/detect. Its spans use end-exclusive Unicode scalar offsets. GET /healthz is public. For hosted requests add an Authorization header with the Bearer scheme. Avoid live personal data during preview. One inference at a time, 16 KiB of text, 64 KiB HTTP body. Concurrent calls may get 503. Reject unsupported input on 422 and avoid silently forwarding the original text.
+Use the same body for POST /v1/pii/detect. Its spans use end-exclusive Unicode scalar offsets. GET /healthz is public. For hosted requests add an Authorization header with the Bearer scheme. Avoid live personal data during preview. One inference at a time, 16 KiB of text, 64 KiB HTTP body. Concurrent calls may get 503. Reject unsupported input on 422 and avoid silently forwarding the original text.
 
 ## MCP stdio
 
@@ -82,7 +82,7 @@ The comparison uses 27 small examples. It keeps names together and maps ORGANIZA
 
 ## Known gaps
 
-The preview checks IBAN, payment card, Spanish DNI/NIE, French NIR, Belgian national register and Swiss AHV checksums. It also recognizes email (including %40), IPv4, common phone formats, postal codes and company suffixes. The Python phone library, name splitting, organization classifier, registration number exclusions and page profile remain outside this preview. Expect misses and false positives. Do not rely on this as the only privacy control. There is no restoration, credential scanner, hosted MCP or billing.
+The preview checks IBAN, payment card, Spanish DNI/NIE, French NIR, Belgian national register and Swiss AHV checksums. It also recognizes email (including %40), IPv4, common phone formats, postal codes and company suffixes. The Python phone library, name splitting, organization classifier, registration number exclusions and page profile remain outside this preview. Expect misses and false positives. Do not rely on this as the only privacy control. The local binary does not restore masked text, scan credentials or handle billing. The hosted service offers remote MCP at `https://api.betterprivacy.me/mcp` over Streamable HTTP with a project bearer token.
 
 ## Development benchmark
 
