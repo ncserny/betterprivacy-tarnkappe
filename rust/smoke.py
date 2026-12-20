@@ -1,4 +1,6 @@
 """Exercise the release binary with synthetic text only. Run after build.sh."""
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
 import json
 import os
 import secrets
@@ -46,6 +48,14 @@ with subprocess.Popen([binary, 'serve'], env=dict(os.environ, PORT=port, BIND='1
         s='📩 Émail demo@example.org'
         r=call('/v1/detect',{'text':s})
         assert any(s[e['start']:e['end']]=='demo@example.org' for e in r['entities']), r
+        # Concurrent callers must queue instead of racing for the detector.
+        start = Barrier(4, timeout=5)
+        def burst(index):
+            start.wait()
+            payload = f'{index}: demo@example.org'
+            return call('/v1/pii/redact', {'text': payload})['text']
+        with ThreadPoolExecutor(4) as pool:
+            assert list(pool.map(burst, range(4))) == [f'{i}: [EMAIL]' for i in range(4)]
         prefix='/v1/pii/'
         assert len(call('/openapi.json')['paths'])==5
         assert call(prefix+'redact',{'text':'demo@example.org'})['text']=='[EMAIL]'
