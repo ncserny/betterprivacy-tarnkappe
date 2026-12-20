@@ -1,0 +1,90 @@
+name: Integration packages
+on:
+  pull_request:
+    paths: ['integrations/n8n/**', 'integrations/kong/**', '.github/workflows/distribution.yml', 'integrations/preview-version']
+  push:
+    branches: [main]
+    paths: ['integrations/preview-version']
+  workflow_dispatch:
+    inputs:
+      publish_npm:
+        type: boolean
+        default: false
+        description: Publish the tested n8n tarball using its npm trusted publisher
+permissions:
+  contents: read
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - name: Test and pack n8n
+        working-directory: integrations/n8n
+        run: |
+          mkdir -p ../../dist
+          cp ../../LICENSE .
+          npm install --ignore-scripts --no-fund --no-audit
+          npm test
+          npm pack --pack-destination ../../dist
+          npm publish --access public --dry-run ../../dist/*.tgz
+      - name: Build and reinstall the LuaRock
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y luarocks lua5.1
+          rock() { luarocks --lua-version=5.1 --tree="$RUNNER_TEMP/rocks" "$@"; }
+          rock lint integrations/kong/*.rockspec
+          rock make --deps-mode=none integrations/kong/*.rockspec
+          cd dist
+          rock pack kong-plugin-betterprivacy
+          rock install --force --deps-mode=none ./kong*.rock
+          for name in schema handler; do
+            cmp "../integrations/kong/$name.lua" "$RUNNER_TEMP/rocks/share/lua/5.1/kong/plugins/betterprivacy/$name.lua"
+          done
+          sha256sum *.rock *.tgz > SHA256SUMS
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integration-packages
+          path: dist/
+          if-no-files-found: error
+  preview:
+    needs: package
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: integration-packages
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          sha256sum -c SHA256SUMS
+          version=$(gh api "repos/$GITHUB_REPOSITORY/contents/integrations/preview-version?ref=$GITHUB_SHA" --jq .content | base64 -d)
+          [[ "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          gh release create "integrations-v$version" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "BetterPrivacy integrations $version" --prerelease \
+            --notes "Kong LuaRock and self-hosted n8n community node. Verify SHA256SUMS before installing. These are preview builds without directory verification." \
+            *.rock *.tgz SHA256SUMS
+  npm:
+    needs: package
+    if: github.event_name == 'workflow_dispatch' && inputs.publish_npm && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - uses: actions/download-artifact@v4
+        with:
+          name: integration-packages
+      - run: sha256sum -c SHA256SUMS && npm publish --provenance --access public ./*.tgz

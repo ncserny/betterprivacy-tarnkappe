@@ -10,6 +10,7 @@ from samples import samples, LANGS
 
 parser = argparse.ArgumentParser()
 parser.add_argument("engine", choices=["current", "candidate", "presidio", "gliner"])
+parser.add_argument("--lang", choices=LANGS, help="Run one language in a fresh process for separate peak RSS")
 parser.add_argument("--binary")
 parser.add_argument("--model")
 args = parser.parse_args()
@@ -52,7 +53,7 @@ else:
     def predict(text, lang):
         return {(labels[e["label"]], e["start"], e["end"]) for e in engine.predict_entities(text, list(labels), threshold=0.5)}
 
-for lang in LANGS:
+for lang in ([args.lang] if args.lang else LANGS):
     times, detected, tp, total, demo = [], 0, 0, 0, []
     predict("Warm up", lang)
     for i, (text, gold) in enumerate(samples(lang)):

@@ -10,13 +10,14 @@
   ],
   "scripts": {
     "build": "tsc --module node16 --target es2022 --strict --skipLibCheck --outDir dist BetterPrivacy.node.ts BetterPrivacyApi.credentials.ts",
-    "test": "npm run build && node test.cjs"
+    "test": "npm run build && node test.cjs",
+    "prepack": "npm run build"
   },
   "peerDependencies": {
     "n8n-workflow": "^2.0.0"
   },
   "devDependencies": {
-    "typescript": "^5.9.3",
+    "typescript": "5.9.3",
     "n8n-workflow": "2.50.13"
   },
   "n8n": {
@@ -27,5 +28,16 @@
     "nodes": [
       "dist/BetterPrivacy.node.js"
     ]
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ncserny/betterprivacy-tarnkappe.git",
+    "directory": "integrations/n8n"
+  },
+  "license": "Apache-2.0",
+  "author": "BetterPrivacy",
+  "homepage": "https://betterprivacy.me/developers/integrations",
+  "bugs": {
+    "url": "https://github.com/ncserny/betterprivacy-tarnkappe/issues"
   }
 }
