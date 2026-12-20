@@ -17,12 +17,50 @@ data in a text so it can be flagged or hidden.
 
 - **Fast:** about 1.5 ms per short text on one CPU core. No GPU.
 - **Small:** 5 MB model plus 52 MB of word vectors for four languages; about 200 MB of memory. Three runtime dependencies (`numpy`, `onnxruntime`, `phonenumbers`).
-- **Private:** runs locally; text is processed in memory and never logged or stored.
+- **Local processing:** the Python library and Rust binary can process text on your machine without a hosted API key.
 - **Open:** code, weights, training script and benchmark are all in this repository.
 
 > **Status: v0.8.2.** Adds French and Spanish (v0.8.0) and cuts memory to 200 MB (v0.8.1). v0.8.2 retrains the tagger:
 > English organisations and German are now better than in v0.7 (Presidio organisations 98.5%, German news F1 +0.05). Meets its [release bar](#release-bar) on 60 real French and Spanish
 > pages and on the English/German challenge set; weaker on informal text. Read [Limits](#limits) before relying on it.
+
+## Use Tarnkappe
+
+| If you want to… | Start here |
+| --- | --- |
+| Call the hosted API from an app or agent | [BetterPrivacy for Developers](https://betterprivacy.me/developers) · [API keys](https://betterprivacy.me/developers/keys) · [API reference](https://api.betterprivacy.me/docs) |
+| Keep text on your machine | [Rust CLI, HTTP server and MCP over stdio](rust/README.md) |
+| Inspect text before LiteLLM forwards it | [LiteLLM guardrail setup](rust/README.md#litellm-text-adapter) |
+| Use the Python detector or train the model | [Python quick start](#quick-start) · [Training and evaluation](#train-and-evaluate) |
+
+### Hosted BetterPrivacy API
+
+Create a project key and set `BETTERPRIVACY_API_KEY` in your server environment. This example sends synthetic text to BetterPrivacy.
+
+```sh
+curl -fsS https://api.betterprivacy.me/v1/pii/redact \
+  -H "Authorization: Bearer $BETTERPRIVACY_API_KEY" \
+  -H 'Content-Type: application/json' \
+  -d '{"text":"Contact demo@example.org"}'
+```
+
+For remote MCP, use `https://api.betterprivacy.me/mcp` with Streamable HTTP and the same bearer token. REST and MCP share a project quota. See the [developer docs](https://betterprivacy.me/developers/docs) and [OpenAPI schema](https://api.betterprivacy.me/openapi.json).
+
+### Local Rust preview
+
+From the repository root on Linux x86-64 with Rust 1.88+ and Python 3.12 with venv installed, build and run the CLI without an API key.
+
+```sh
+bash rust/build.sh
+export TARNKAPPE_MODEL="$PWD/rust/target/model"
+export ORT_DYLIB_PATH="$TARNKAPPE_MODEL/libonnxruntime.so"
+printf '%s' 'Contact demo@example.org' | rust/target/release/tarnkappe redact
+# {"count":1,"text":"Contact [EMAIL]"}
+```
+
+Run `rust/target/release/tarnkappe serve` in the same shell and open the [local playground](http://127.0.0.1:8080/docs). Use `mcp` instead of `serve` for local MCP over stdio. The Rust runtime supports detection, redaction, request-scoped pseudonyms, JSON masking and batches. See the [Rust guide](rust/README.md) for portable builds, examples and [differences from Python](rust/README.md#known-gaps).
+
+The performance figures and detection rules below describe the Python reference implementation. Both runtimes can miss personal data.
 
 ## What it detects
 
@@ -75,7 +113,7 @@ threshold for all types: higher flags less, lower flags more. With `split_names=
 National phone formats are recognised for Germany, Austria, Switzerland, the UK, the US, France, Spain and Belgium by default
 (`Detector(phone_regions=("DE", "FR", ...))` changes that); international `+..` numbers always are.
 
-### As an HTTP API
+### Python HTTP API
 
 ```bash
 uvicorn tarnkappe.api:app --port 8000
@@ -394,6 +432,7 @@ for testing. `wiki2_gliner2.jsonl` is a second, smaller set of Wikipedia paragra
 
 | Path | What |
 | --- | --- |
+| [rust/](rust/README.md) | Rust CLI, REST API, MCP server and LiteLLM guardrail |
 | `tarnkappe/detect.py` | Runtime: patterns, ONNX model, name splitting, redaction |
 | `tarnkappe/scan.py` | Scan-level matching: share company names between the pages of one scan, and find the scanned person's own name |
 | `tarnkappe/orgcheck.py` | Second check on company detections (features + a small gradient-boosted classifier in ONNX) |

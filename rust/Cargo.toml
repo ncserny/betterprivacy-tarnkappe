@@ -1,0 +1,15 @@
+[package]
+name = "tarnkappe"
+version = "0.1.0"
+edition = "2024"
+license = "Apache-2.0"
+publish = false
+
+[dependencies]
+axum = "0.8"
+tokio = { version = "1", features = ["full"] }
+serde_json = "1"
+serde = { version = "1", features = ["derive"] }
+regex = "1"
+crc32fast = "1"
+ort = { version = "=2.0.0-rc.12", default-features = false, features = ["std","load-dynamic","api-24"] }
