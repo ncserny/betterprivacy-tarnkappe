@@ -2,7 +2,7 @@ name: BetterPrivacy SDK packages
 on:
   push:
     branches: [main]
-    paths: ['.github/workflows/sdk-release.yml']
+    paths: ['sdk/preview-version']
   pull_request:
     paths: ['sdk/**', '.github/workflows/sdk-release.yml']
   workflow_dispatch:
@@ -44,7 +44,7 @@ jobs:
           path: dist/
   github:
     needs: package
-    if: false
+    if: github.event_name == 'push'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -69,7 +69,7 @@ jobs:
             --title "BetterPrivacy SDKs $version" --notes "Server-side TypeScript and Python clients with one-use local restoration. See sdk/ for examples." dist/*
   npm:
     needs: package
-    if: github.ref == 'refs/heads/main' && github.event_name == 'push' && github.event.head_commit.message == 'Check npm identity and BetterPrivacy scope access'
+    if: github.ref == 'refs/heads/main' && inputs.registry == 'npm'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -82,11 +82,19 @@ jobs:
         with:
           node-version: 24
           registry-url: https://registry.npmjs.org
-      - name: Check npm identity and scope visibility
+      - run: npm publish --access public ./*.tgz
         env:
           NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-        run: |
-          set -eu
-          account=$(npm whoami)
-          if [[ "$account" == "betterprivacy" ]]; then echo "Personal scope matches"; else echo "Organization scope needed"; fi
-          npm org ls betterprivacy "$account" --json | node -e 'let s=""; process.stdin.on("data",d=>s+=d).on("end",()=>{const r=JSON.parse(s);console.log("Role:",Object.values(r).filter(x=>["owner","admin","developer","member"].includes(x)).join()||"unknown")})'
+  pypi:
+    needs: package
+    if: github.ref == 'refs/heads/main' && inputs.registry == 'pypi'
+    runs-on: ubuntu-24.04
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: betterprivacy-sdks
+          path: dist
+      - run: rm dist/*.tgz
+      - uses: pypa/gh-action-pypi-publish@release/v1
