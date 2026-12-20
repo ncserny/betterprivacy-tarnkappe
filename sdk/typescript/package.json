@@ -1,0 +1,11 @@
+{
+  "name": "@betterprivacy/sdk",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": { "node": ">=20" },
+  "exports": { ".": { "types": "./index.d.ts", "import": "./index.js" } },
+  "files": ["index.js", "index.d.ts"],
+  "scripts": { "build": "tsc", "prepack": "npm run build" },
+  "devDependencies": { "typescript": "5.9.3" }
+}
