@@ -1,11 +1,11 @@
 name: Tarnkappe Rust and LiteLLM
 on:
   pull_request:
-    paths: ['rust/**', 'examples/litellm/**', 'tarnkappe/model/**', '.github/workflows/tarnkappe.yml']
+    paths: ['sdk/**', 'rust/**', 'examples/litellm/**', 'tarnkappe/model/**', '.github/workflows/tarnkappe.yml']
   push:
     branches: [main]
     tags: ['rust-v*']
-    paths: ['rust/**', 'examples/litellm/**', 'tarnkappe/model/**', '.github/workflows/tarnkappe.yml']
+    paths: ['sdk/**', 'rust/**', 'examples/litellm/**', 'tarnkappe/model/**', '.github/workflows/tarnkappe.yml']
   workflow_dispatch:
 
 permissions:
@@ -15,10 +15,26 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
+    outputs:
+      version: ${{ steps.version.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - name: Identify an explicit Rust preview release
+        id: version
+        if: github.event_name == 'push'
+        run: |
+          if [[ "$GITHUB_REF" == refs/tags/rust-v* ]]; then
+            tag="$GITHUB_REF_NAME"
+          elif ! git diff --quiet HEAD^ HEAD -- rust/preview-version; then
+            tag="rust-v$(cat rust/preview-version)"
+          else
+            exit 0
+          fi
+          [[ "$tag" =~ ^rust-v[0-9]+\.[0-9]+\.[0-9]+$ ]]
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
       - name: Build, test and simulate detector outage
         run: bash examples/litellm/test.sh
       - name: Extract tested binary, model, notices and image
@@ -28,10 +44,11 @@ jobs:
           docker cp "$cid:/opt/tarnkappe" "$RUNNER_TEMP/tarnkappe"
           docker rm "$cid"
           printf '%s' 'demo@example.org' | "$RUNNER_TEMP/tarnkappe/tarnkappe" redact | grep -F '[EMAIL]'
+          TARNKAPPE_BIN="$RUNNER_TEMP/tarnkappe/tarnkappe" bash sdk/check.sh
           tar -C "$RUNNER_TEMP" -czf dist/tarnkappe-Linux-x86_64.tar.gz tarnkappe
           cd dist
           sha256sum *.tar.gz > SHA256SUMS
-          if [[ "$GITHUB_REF" == refs/tags/rust-v* ]]; then
+          if [[ -n "${{ steps.version.outputs.tag }}" ]]; then
             docker save tarnkappe:local | gzip > image.tar.gz
           fi
       - uses: actions/upload-artifact@v4
@@ -41,7 +58,7 @@ jobs:
           retention-days: 7
 
   release:
-    if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/rust-v')
+    if: needs.verify.outputs.version != ''
     needs: verify
     runs-on: ubuntu-24.04
     permissions:
@@ -53,15 +70,16 @@ jobs:
           name: tarnkappe-linux-amd64
       - name: Publish versioned image and archive
         env:
+          RELEASE_TAG: ${{ needs.verify.outputs.version }}
           GH_TOKEN: ${{ github.token }}
         run: |
-          [[ "$GITHUB_REF_NAME" =~ ^rust-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
+          [[ "$RELEASE_TAG" =~ ^rust-v[0-9]+\.[0-9]+\.[0-9]+$ ]] || exit 1
           sha256sum -c SHA256SUMS
           docker load < image.tar.gz
-          image="ghcr.io/${GITHUB_REPOSITORY,,}:${GITHUB_REF_NAME}"
+          image="ghcr.io/${GITHUB_REPOSITORY,,}:${RELEASE_TAG}"
           echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
           docker tag tarnkappe:local "$image"
           docker push "$image"
-          gh release create "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" --verify-tag \
-            --title "Tarnkappe $GITHUB_REF_NAME" --notes "Linux x86-64 preview. Container: $image" \
+          gh release create "$RELEASE_TAG" --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" \
+            --title "Tarnkappe $RELEASE_TAG" --notes "Linux x86-64 preview. Container: $image" \
             --prerelease tarnkappe-Linux-x86_64.tar.gz SHA256SUMS

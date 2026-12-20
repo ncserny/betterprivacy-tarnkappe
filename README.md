@@ -33,6 +33,15 @@ data in a text so it can be flagged or hidden.
 | Inspect text before LiteLLM forwards it | [LiteLLM setup and Docker Compose test](examples/litellm/README.md) |
 | Use the Python detector or train the model | [Python quick start](#quick-start) · [Training and evaluation](#train-and-evaluate) |
 
+### Developer SDKs
+
+Install the [Python client](sdk/python/) or [TypeScript client](sdk/typescript/) from source.
+Both support `detect`, `redact`, `pseudonymize`, `batch` and JSON masking
+(`redact_json` in Python, `redactJson` in TypeScript). The default endpoint sends text to
+BetterPrivacy. To keep text local, set the loopback origin and pass your local key explicitly.
+Detection offsets count Unicode code points with an exclusive end. In JavaScript use
+`Array.from(text).slice(start, end).join("")` for spans containing emoji.
+
 ### Hosted BetterPrivacy API
 
 Create a project key and set `BETTERPRIVACY_API_KEY` in your server environment. This example sends synthetic text to BetterPrivacy.
