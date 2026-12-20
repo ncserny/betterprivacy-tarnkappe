@@ -13,6 +13,11 @@ services:
     volumes: ["../../examples/litellm/mock.py:/mock.py:ro"]
   kong:
     image: kong:3.9
+    healthcheck:
+      test: ["CMD", "kong", "health"]
+      interval: 3s
+      timeout: 5s
+      retries: 20
     environment:
       KONG_DATABASE: "off"
       KONG_DECLARATIVE_CONFIG: /tmp/demo.yml

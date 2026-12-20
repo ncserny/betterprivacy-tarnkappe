@@ -31,7 +31,7 @@ jobs:
           cp LICENSE sdk/typescript/
           cp LICENSE sdk/python/
           (cd sdk/typescript && npm install --no-audit --no-fund && npm pack --pack-destination ../../dist)
-          npm publish --dry-run --access public dist/*.tgz
+          npm publish --dry-run --access public ./dist/*.tgz
           python -m pip install build twine
           python -m build --outdir dist sdk/python
           twine check --strict dist/*.whl dist/*.tar.gz

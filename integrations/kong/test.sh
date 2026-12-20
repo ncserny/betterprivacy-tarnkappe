@@ -21,10 +21,11 @@ services:
           api_key: "$TARNKAPPE_API_KEY"
 YAML
 chmod 644 "$DEMO_FILE"
-docker compose up -d
+trap 'docker compose logs --tail 35 kong' ERR
+docker compose up -d --wait --wait-timeout 120
 endpoint=http://127.0.0.1:18084/v1/chat/completions
 body='{"model":"demo","messages":[{"role":"system","content":"hello"},{"role":"user","content":"Email demo@example.org"}]}'
-curl --retry 12 --retry-delay 2 --retry-connrefused -fsS --json "$body" "$endpoint" |
+curl -fsS --json "$body" "$endpoint" |
   python3 -c 'import json,sys; assert json.load(sys.stdin)["choices"][0]["message"]["content"]=="PASS"'
 for payload in '{"model":"demo","messages":[{"role":"user","content":"{}"}]}' '{"model":"demo","messages":[{"role":"user","content":"hello"}],"tools":[]}'; do
   test "$(curl -sS -o /dev/null -w '%{http_code}' --json "$payload" "$endpoint")" = 422
