@@ -1,0 +1,309 @@
+{
+  "name": "Redact documents with BetterPrivacy before embedding in Qdrant with OpenAI",
+  "nodes": [
+    {
+      "name": "Run sample",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        0,
+        0
+      ],
+      "parameters": {},
+      "id": "de1a225f-9d86-5201-8111-c8093ee2f73e"
+    },
+    {
+      "name": "Set document text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        232,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "6edf8875-036b-58c1-95f4-79ef7272c13d",
+              "name": "text",
+              "type": "string",
+              "value": "Shipping policy: returns are accepted for 30 days. Contact demo@example.org for a return label."
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "051587cd-da40-5e3d-a53d-997d1806231b"
+    },
+    {
+      "name": "Redact with BetterPrivacy",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        480,
+        0
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "https://api.betterprivacy.me/v1/pii/redact",
+        "authentication": "genericCredentialType",
+        "genericAuthType": "httpBearerAuth",
+        "sendBody": true,
+        "contentType": "json",
+        "specifyBody": "json",
+        "jsonBody": "={{ { text: $json.text } }}",
+        "options": {
+          "redirect": {
+            "redirect": {
+              "followRedirects": false
+            }
+          },
+          "timeout": 10000
+        }
+      },
+      "id": "c16d9664-152b-5e14-b150-ff552769aa77"
+    },
+    {
+      "name": "Keep only redacted text",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        720,
+        0
+      ],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "253ee604-59f0-54b3-9369-09f67ed978b3",
+              "name": "text",
+              "type": "string",
+              "value": "={{ typeof $json.text === 'string' && $json.text.trim() && Number.isSafeInteger($json.count) && $json.count >= 0 ? $json.text : '' }}"
+            }
+          ]
+        },
+        "includeOtherFields": false,
+        "options": {}
+      },
+      "id": "4d367b0d-18fb-5de1-907b-b74f2943b68a"
+    },
+    {
+      "name": "Require valid text",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [
+        950,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "111f57c9-4f2a-5b69-a812-c00b752695ef",
+              "leftValue": "={{ $json.text }}",
+              "rightValue": "",
+              "operator": {
+                "type": "string",
+                "operation": "notEmpty",
+                "singleValue": true
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      },
+      "id": "2fff69c5-8a63-503a-905b-56dbb13d109f"
+    },
+    {
+      "name": "Index in Qdrant",
+      "type": "@n8n/n8n-nodes-langchain.vectorStoreQdrant",
+      "typeVersion": 1.3,
+      "position": [
+        1190,
+        0
+      ],
+      "parameters": {
+        "mode": "insert",
+        "qdrantCollection": {
+          "__rl": true,
+          "mode": "id",
+          "value": "redacted_documents"
+        },
+        "options": {}
+      },
+      "id": "db4afe1a-1887-5cfa-85b9-9bb1008b1712"
+    },
+    {
+      "name": "Embed redacted text",
+      "type": "@n8n/n8n-nodes-langchain.embeddingsOpenAi",
+      "typeVersion": 1.2,
+      "position": [
+        1170,
+        220
+      ],
+      "parameters": {
+        "model": "text-embedding-3-small",
+        "options": {}
+      },
+      "id": "e8eb8bdd-ed3e-59f5-9ddf-b576ca9cd97d"
+    },
+    {
+      "name": "Load only the text field",
+      "type": "@n8n/n8n-nodes-langchain.documentDefaultDataLoader",
+      "typeVersion": 1.1,
+      "position": [
+        1400,
+        220
+      ],
+      "parameters": {
+        "dataType": "json",
+        "jsonMode": "expressionData",
+        "jsonData": "={{ $json.text }}",
+        "textSplittingMode": "simple",
+        "options": {}
+      },
+      "id": "8188a892-7e8a-55ec-b73a-12a8f64064b9"
+    },
+    {
+      "name": "1. Try a sample document",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -80,
+        -305
+      ],
+      "parameters": {
+        "width": 465,
+        "height": 250,
+        "color": 5,
+        "content": "## 1. Try a sample document\nRun the workflow with the invented example. Use only invented data with the hosted preview. Try one plain-text document at a time. Map only the body to **text**.\n\nReview retention in n8n. Earlier steps can store original text."
+      },
+      "id": "f09ddaa0-8822-5e4b-a9a8-003eaf789c07"
+    },
+    {
+      "name": "2. Mask before AI",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        410,
+        -305
+      ],
+      "parameters": {
+        "width": 590,
+        "height": 250,
+        "color": 4,
+        "content": "## 2. Mask before AI\nCreate a Bearer Auth credential with the key alone. Select it in Redact with BetterPrivacy.\n\n[Get a test key](https://betterprivacy.me/developers/keys). BetterPrivacy receives the original input. Inspect the result for **[EMAIL]**. Detection can miss data."
+      },
+      "id": "b1491a56-bfa4-5337-8da8-d99360b11d64"
+    },
+    {
+      "name": "3. Check the result",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        1030,
+        -305
+      ],
+      "parameters": {
+        "width": 535,
+        "height": 250,
+        "color": 6,
+        "content": "## 3. Check the result\nSelect OpenAI and Qdrant credentials. Use a test collection named **redacted_documents** (1536 dimensions, Cosine). Check its stored text. Each run inserts new points.\n\nOnly the text returned by the redaction step goes forward. Keep error handling on Stop Workflow. Provider charges may apply."
+      },
+      "id": "0a420ba4-c39c-5e51-9982-5bb6942c44db"
+    }
+  ],
+  "connections": {
+    "Run sample": {
+      "main": [
+        [
+          {
+            "node": "Set document text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Set document text": {
+      "main": [
+        [
+          {
+            "node": "Redact with BetterPrivacy",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Redact with BetterPrivacy": {
+      "main": [
+        [
+          {
+            "node": "Keep only redacted text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Keep only redacted text": {
+      "main": [
+        [
+          {
+            "node": "Require valid text",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Embed redacted text": {
+      "ai_embedding": [
+        [
+          {
+            "node": "Index in Qdrant",
+            "type": "ai_embedding",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Load only the text field": {
+      "ai_document": [
+        [
+          {
+            "node": "Index in Qdrant",
+            "type": "ai_document",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Require valid text": {
+      "main": [
+        [
+          {
+            "node": "Index in Qdrant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "saveDataSuccessExecution": "none",
+    "saveDataErrorExecution": "none",
+    "saveManualExecutions": false
+  }
+}

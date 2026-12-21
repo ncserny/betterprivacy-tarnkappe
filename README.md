@@ -45,7 +45,8 @@ npm install @betterprivacy/sdk
 ```
 
 - [OpenAI, Anthropic, LangChain and Vercel AI SDK examples](examples/providers/)
-- [Self-hosted n8n development node](integrations/n8n/)
+- [n8n community node](integrations/n8n/)
+- [n8n workflows for email, support tickets and Qdrant](integrations/n8n/templates/)
 - [MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ncserny%2Fbetterprivacy/versions/latest)
 - [Four-language detector smoke test](eval/comparison/)
 
