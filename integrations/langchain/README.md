@@ -1,6 +1,12 @@
 # BetterPrivacy for LangChain
 
-Mask text before calling a model or creating embeddings. Requires Python 3.10+ and LangChain Core 1.x. Install the adapter from GitHub with Git available. Pin a reviewed commit in place of main for repeatable builds.
+Mask text before calling a model or creating embeddings. Requires Python 3.10+ and LangChain Core 1.x. Install the [PyPI package](https://pypi.org/project/betterprivacy-langchain/).
+
+```sh
+python -m pip install betterprivacy-langchain==0.1.0
+```
+
+For development, install from GitHub with Git available. Pin a reviewed commit in place of main for repeatable builds.
 
 ```sh
 python -m pip install "betterprivacy-langchain @ git+https://github.com/ncserny/betterprivacy-tarnkappe.git@main#subdirectory=integrations/langchain"
