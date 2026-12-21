@@ -165,8 +165,8 @@
       ],
       "parameters": {
         "width": 465,
-        "height": 250,
-        "color": 5,
+        "height": 470,
+        "color": 7,
         "content": "## 1. Try a sample ticket\nRun the workflow with the invented example. Use only invented data with the hosted preview. Try one plain-text ticket at a time. Map only the body to **text**.\n\nReview retention in n8n. Earlier steps can store original text."
       },
       "id": "141f03f6-0a1c-5cb1-b6ac-b23245b3d172"
@@ -180,9 +180,9 @@
         -305
       ],
       "parameters": {
-        "width": 590,
-        "height": 250,
-        "color": 4,
+        "width": 615,
+        "height": 470,
+        "color": 5,
         "content": "## 2. Mask before AI\nCreate a Bearer Auth credential with the key alone. Select it in Redact with BetterPrivacy.\n\n[Get a test key](https://betterprivacy.me/developers/keys). BetterPrivacy receives the original input. Inspect the result for **[EMAIL]**. Detection can miss data."
       },
       "id": "442239c1-5981-5af7-9e0d-39d5b2d2cbb4"
@@ -197,8 +197,8 @@
       ],
       "parameters": {
         "width": 535,
-        "height": 250,
-        "color": 6,
+        "height": 670,
+        "color": 7,
         "content": "## 3. Check the result\nChoose an OpenAI credential. Expect the label **billing**. Inspect the proposed queue. No tickets are sent.\n\nOnly the text returned by the redaction step goes forward. Keep error handling on Stop Workflow. Provider charges may apply."
       },
       "id": "e6b69375-c595-535d-ba90-17c3d844808c"
@@ -397,16 +397,32 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1590,
+        1660,
         -445
       ],
       "parameters": {
         "width": 480,
-        "height": 240,
-        "color": 5,
+        "height": 1040,
+        "color": 7,
         "content": "## 4. Inspect the proposed queue\nOnly **billing**, **access** and **technical** select a named queue. **other**, empty and unexpected replies go to manual review. Each branch emits a fixed queue name. A valid label can still be wrong. Check it before taking action."
       },
       "id": "6c420b74-d0f4-550e-ba6e-516d1dab11e9"
+    },
+    {
+      "id": "0906b118-e9d9-4f00-9487-bb1ab74579bb",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "name": "Start here",
+      "position": [
+        -610,
+        -305
+      ],
+      "parameters": {
+        "color": 4,
+        "width": 490,
+        "height": 440,
+        "content": "# Route a duplicate charge\n\n### Set up\nConnect the credentials described in steps 2 and 3. Use invented data only. The hosted detector receives the original text.\n\n### Test redaction\nExecute **Keep only redacted text** first. Confirm that `demo@example.org` became `[EMAIL]`. Detection can miss details. The filter checks the response format, not whether all personal data was removed.\n\n### Run the sample\nExecute the whole workflow. Check that the sample reaches **Billing queue**. Review any proposed queue before connecting a help desk."
+      }
     }
   ],
   "connections": {

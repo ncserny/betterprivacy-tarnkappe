@@ -165,8 +165,8 @@
       ],
       "parameters": {
         "width": 465,
-        "height": 250,
-        "color": 5,
+        "height": 470,
+        "color": 7,
         "content": "## 1. Try a sample email\nRun the workflow with the invented example. Use only invented data with the hosted preview. Try one plain-text email at a time. Map only the body to **text**.\n\nReview retention in n8n. Earlier steps can store original text."
       },
       "id": "56cc1ea4-53b9-5797-ba60-766447533074"
@@ -180,9 +180,9 @@
         -305
       ],
       "parameters": {
-        "width": 590,
-        "height": 250,
-        "color": 4,
+        "width": 615,
+        "height": 470,
+        "color": 5,
         "content": "## 2. Mask before AI\nCreate a Bearer Auth credential with the key alone. Select it in Redact with BetterPrivacy.\n\n[Get a test key](https://betterprivacy.me/developers/keys). BetterPrivacy receives the original input. Inspect the result for **[EMAIL]**. Detection can miss data."
       },
       "id": "42e1226b-984a-52e0-97a2-c317ee002686"
@@ -197,11 +197,27 @@
       ],
       "parameters": {
         "width": 535,
-        "height": 250,
-        "color": 6,
+        "height": 670,
+        "color": 7,
         "content": "## 3. Check the result\nChoose an OpenAI credential. Check the summary for the Friday delivery request. No email is sent.\n\nOnly the text returned by the redaction step goes forward. Keep error handling on Stop Workflow. Provider charges may apply."
       },
       "id": "18bf03f2-df8c-595d-a787-088ad855be9b"
+    },
+    {
+      "id": "be26adba-08ec-46dd-99cd-61faafce19c9",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "name": "Start here",
+      "position": [
+        -610,
+        -305
+      ],
+      "parameters": {
+        "color": 4,
+        "width": 490,
+        "height": 440,
+        "content": "# Summarize a delivery request\n\n### Set up\nConnect the credentials described in steps 2 and 3. Use invented data only. The hosted detector receives the original text.\n\n### Test redaction\nExecute **Keep only redacted text** first. Confirm that `demo@example.org` became `[EMAIL]`. Detection can miss details. The filter checks the response format, not whether all personal data was removed.\n\n### Run the sample\nExecute the whole workflow. Check that the summary mentions Friday and asks for confirmation. No email is sent."
+      }
     }
   ],
   "connections": {
