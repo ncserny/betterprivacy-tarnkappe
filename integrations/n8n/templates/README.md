@@ -15,4 +15,8 @@ Import one JSON file from the workflow menu. The standard version uses HTTP Requ
 
 n8n and the hosted API see the original text. Check execution history, pinned data, logging and provider retention. Keep Stop Workflow enabled. Invalid or empty results do not proceed. Detection can miss data and a zero count can pass unchanged text through. Treat model output as untrusted.
 
+## Monitor dropped items
+
+Check the output count of **Require valid text** as well as the workflow status. In a simulated HTTP 200 response with a boolean count and the original address, the HTTP workflows ended successfully with no downstream items. The community node workflows raised an error. Neither variant contacted the provider. If you need alerts for dropped items, count them without logging the rejected body.
+
 Tested on n8n 2.50.17 with community node 0.1.2, local Rust redaction and simulated OpenAI and Qdrant endpoints. All six examples passed masked text onward. Invalid credentials stopped all six before a provider call. Live model output quality and hosted storage were not tested.
