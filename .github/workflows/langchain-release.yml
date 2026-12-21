@@ -1,0 +1,81 @@
+name: LangChain package
+
+on:
+  pull_request:
+    paths: ['integrations/langchain/**', '.github/workflows/langchain-release.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Exact package version to publish from main
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Build and verify distributions
+        working-directory: integrations/langchain
+        env:
+          REQUESTED: ${{ inputs.version }}
+        run: |
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+          python - <<'PY'
+          import os, pathlib, tomllib
+          meta = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]
+          assert meta["name"] == "betterprivacy-langchain"
+          if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+              assert meta["version"] == os.environ["REQUESTED"], "Requested version mismatch"
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: langchain-dist
+          path: integrations/langchain/dist/
+          if-no-files-found: error
+  test:
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ['3.10', '3.12', '3.14']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: langchain-dist
+          path: dist
+      - name: Test installed wheel outside the source directory
+        run: |
+          python -m pip install dist/*.whl
+          cp integrations/langchain/test_chain.py "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP"
+          python -m unittest -v test_chain
+  publish:
+    needs: test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: langchain-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1
