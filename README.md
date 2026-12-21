@@ -45,6 +45,8 @@ npm install @betterprivacy/sdk
 ```
 
 - [OpenAI, Anthropic, LangChain and Vercel AI SDK examples](examples/providers/)
+- [OpenAI Agents SDK input and output guardrails](integrations/openai-agents/)
+- [Vercel AI SDK 6 middleware for generation and streaming](integrations/vercel/)
 - [LangChain Python adapter for prompts and documents](integrations/langchain/)
 - [LlamaIndex ingestion and redaction](integrations/llamaindex/)
 - [n8n community node](integrations/n8n/)
