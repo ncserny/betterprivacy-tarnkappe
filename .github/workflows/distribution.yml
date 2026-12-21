@@ -49,7 +49,13 @@ jobs:
           npm run lint
           npm run scan
           npm pack --ignore-scripts --pack-destination ../../dist
-          npm publish --access public --dry-run ../../dist/*.tgz
+          # npm rejects existing versions even on dry runs. Check their packed contents instead.
+          spec=$(node -p 'const p=require("./package.json"); p.name+"@"+p.version')
+          if npm view "$spec" version >/dev/null 2>&1; then
+            npm pack --ignore-scripts --dry-run ../../dist/*.tgz
+          else
+            npm publish --access public --dry-run ../../dist/*.tgz
+          fi
       - name: Build and reinstall the LuaRock
         run: |
           sudo apt-get update -qq
