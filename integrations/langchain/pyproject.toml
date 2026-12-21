@@ -13,3 +13,9 @@ dependencies = ["betterprivacy-sdk>=0.2.1,<1", "langchain-core>=1,<2"]
 
 [tool.setuptools]
 py-modules = ["betterprivacy_chain"]
+
+[project.urls]
+Homepage = "https://betterprivacy.me/developers/integrations"
+Repository = "https://github.com/ncserny/betterprivacy-tarnkappe"
+Documentation = "https://github.com/ncserny/betterprivacy-tarnkappe/tree/main/integrations/langchain"
+Issues = "https://github.com/ncserny/betterprivacy-tarnkappe/issues"
