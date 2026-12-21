@@ -1,0 +1,36 @@
+name: AI adapter checks
+on:
+  pull_request:
+    paths:
+      - 'integrations/openai-agents/**'
+      - 'integrations/vercel/**'
+      - '.github/workflows/ai-adapters.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  adapters:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Agents runner with stub model
+        working-directory: integrations/openai-agents
+        run: |
+          python -m pip install betterprivacy-sdk==0.2.1 openai-agents
+          python test_guardrails.py -v
+      - name: Vercel generation and streaming
+        if: success() || failure()
+        working-directory: integrations/vercel
+        run: |
+          npm install --no-save --ignore-scripts ai@6 @ai-sdk/provider@3 @betterprivacy/sdk@0.2.1 tsx
+          node --import tsx test.ts
+          node --import tsx stream.test.ts
