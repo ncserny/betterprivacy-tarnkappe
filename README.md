@@ -46,6 +46,7 @@ npm install @betterprivacy/sdk
 
 - [OpenAI, Anthropic, LangChain and Vercel AI SDK examples](examples/providers/)
 - [LangChain Python adapter for prompts and documents](integrations/langchain/)
+- [LlamaIndex ingestion and redaction](integrations/llamaindex/)
 - [n8n community node](integrations/n8n/)
 - [n8n workflows for email, support tickets and Qdrant](integrations/n8n/templates/)
 - [MCP Registry entry](https://registry.modelcontextprotocol.io/v0.1/servers/io.github.ncserny%2Fbetterprivacy/versions/latest)
