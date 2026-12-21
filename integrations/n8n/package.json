@@ -1,6 +1,6 @@
 {
   "name": "@betterprivacy/n8n-nodes-betterprivacy",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "description": "Redact personal data from text with BetterPrivacy",
   "keywords": [
     "n8n-community-node-package"
@@ -43,7 +43,7 @@
   "author": {
     "name": "BetterPrivacy",
     "url": "https://betterprivacy.me",
-    "email": "5199712+ncserny@users.noreply.github.com"
+    "email": "nader@cserny.com"
   },
   "homepage": "https://betterprivacy.me/developers/integrations",
   "bugs": {

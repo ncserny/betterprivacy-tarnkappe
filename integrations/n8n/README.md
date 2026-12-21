@@ -4,7 +4,7 @@ Redact personal data from text before passing it to a model or another workflow 
 
 ## Installation
 
-On a self-hosted n8n instance with community nodes enabled, open **Settings → Community nodes → Install** and enter `@betterprivacy/n8n-nodes-betterprivacy` after publication. For local development, run `npm install`, `npm test`, `npm run lint` and `npm run scan` from this directory. Use `npm pack` to build a tarball for a self-hosted test instance.
+On a self-hosted n8n instance with community nodes enabled, open **Settings → Community nodes → Install** and enter [`@betterprivacy/n8n-nodes-betterprivacy`](https://www.npmjs.com/package/@betterprivacy/n8n-nodes-betterprivacy). For local development, run `npm install`, `npm test`, `npm run lint` and `npm run scan` from this directory. Use `npm pack` to build a tarball for a self-hosted test instance.
 
 ## Credentials
 
