@@ -181,8 +181,8 @@
       ],
       "parameters": {
         "width": 465,
-        "height": 250,
-        "color": 5,
+        "height": 470,
+        "color": 7,
         "content": "## 1. Try a sample document\nRun the workflow with the invented example. Use only invented data with the hosted preview. Try one plain-text document at a time. Map only the body to **text**.\n\nReview retention in n8n. Earlier steps can store original text."
       },
       "id": "f09ddaa0-8822-5e4b-a9a8-003eaf789c07"
@@ -196,9 +196,9 @@
         -305
       ],
       "parameters": {
-        "width": 590,
-        "height": 250,
-        "color": 4,
+        "width": 615,
+        "height": 470,
+        "color": 5,
         "content": "## 2. Mask before AI\nCreate a Bearer Auth credential with the key alone. Select it in Redact with BetterPrivacy.\n\n[Get a test key](https://betterprivacy.me/developers/keys). BetterPrivacy receives the original input. Inspect the result for **[EMAIL]**. Detection can miss data."
       },
       "id": "b1491a56-bfa4-5337-8da8-d99360b11d64"
@@ -213,11 +213,27 @@
       ],
       "parameters": {
         "width": 535,
-        "height": 250,
-        "color": 6,
+        "height": 670,
+        "color": 7,
         "content": "## 3. Check the result\nSelect OpenAI and Qdrant credentials. Use a test collection named **redacted_documents** (1536 dimensions, Cosine). Check its stored text. Each run inserts new points.\n\nOnly the text returned by the redaction step goes forward. Keep error handling on Stop Workflow. Provider charges may apply."
       },
       "id": "0a420ba4-c39c-5e51-9982-5bb6942c44db"
+    },
+    {
+      "id": "6e2c9cf7-d744-4062-8904-4f128a233525",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "name": "Start here",
+      "position": [
+        -610,
+        -305
+      ],
+      "parameters": {
+        "color": 4,
+        "width": 490,
+        "height": 440,
+        "content": "# Index a returns policy\n\n### Set up\nConnect the credentials described in steps 2 and 3. Use invented data only. The hosted detector receives the original text.\n\n### Test redaction\nExecute **Keep only redacted text** first. Confirm that `demo@example.org` became `[EMAIL]`. Detection can miss details. The filter checks the response format, not whether all personal data was removed.\n\n### Run the sample\nExecute the whole workflow. Inspect the point in **redacted_documents**. The payload should retain the 30-day policy and omit the original address."
+      }
     }
   ],
   "connections": {
