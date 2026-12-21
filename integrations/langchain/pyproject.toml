@@ -1,0 +1,15 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "betterprivacy-langchain"
+version = "0.1.0"
+description = "BetterPrivacy prompt redaction and document transformation for LangChain"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+readme = "README.md"
+dependencies = ["betterprivacy-sdk>=0.2.1,<1", "langchain-core>=1,<2"]
+
+[tool.setuptools]
+py-modules = ["betterprivacy_chain"]
