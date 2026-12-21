@@ -1,6 +1,9 @@
 name: LangChain package
 
 on:
+  push:
+    branches: [main]
+    paths: ['integrations/langchain/release-version']
   pull_request:
     paths: ['integrations/langchain/**', '.github/workflows/langchain-release.yml']
   workflow_dispatch:
@@ -35,7 +38,9 @@ jobs:
           import os, pathlib, tomllib
           meta = tomllib.loads(pathlib.Path("pyproject.toml").read_text())["project"]
           assert meta["name"] == "betterprivacy-langchain"
-          if os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
+          if os.environ["GITHUB_EVENT_NAME"] == "push":
+              assert meta["version"] == pathlib.Path("release-version").read_text().strip()
+          elif os.environ["GITHUB_EVENT_NAME"] == "workflow_dispatch":
               assert meta["version"] == os.environ["REQUESTED"], "Requested version mismatch"
           PY
       - uses: actions/upload-artifact@v4
@@ -68,7 +73,7 @@ jobs:
           python -m unittest -v test_chain
   publish:
     needs: test
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')
     runs-on: ubuntu-latest
     environment: pypi
     permissions:
