@@ -1,6 +1,6 @@
 {
-  "name": "n8n-nodes-betterprivacy",
-  "version": "0.1.0",
+  "name": "@betterprivacy/n8n-nodes-betterprivacy",
+  "version": "0.1.1",
   "description": "Redact personal data from text with BetterPrivacy",
   "keywords": [
     "n8n-community-node-package"
@@ -9,35 +9,47 @@
     "dist"
   ],
   "scripts": {
-    "build": "tsc --module node16 --target es2022 --strict --skipLibCheck --outDir dist BetterPrivacy.node.ts BetterPrivacyApi.credentials.ts",
+    "build": "n8n-node build",
     "test": "npm run build && node test.cjs",
-    "prepack": "npm run build"
+    "prepack": "npm run build",
+    "lint": "n8n-node lint",
+    "scan": "scan-community-package ."
   },
   "peerDependencies": {
-    "n8n-workflow": "^2.0.0"
+    "n8n-workflow": "*"
   },
   "devDependencies": {
     "typescript": "5.9.3",
-    "n8n-workflow": "2.50.13"
+    "n8n-workflow": "2.50.13",
+    "@n8n/node-cli": "1.6.5",
+    "@n8n/scan-community-package": "1.7.2"
   },
   "n8n": {
     "n8nNodesApiVersion": 1,
     "credentials": [
-      "dist/BetterPrivacyApi.credentials.js"
+      "dist/credentials/BetterPrivacyApi.credentials.js"
     ],
     "nodes": [
-      "dist/BetterPrivacy.node.js"
-    ]
+      "dist/nodes/BetterPrivacy/BetterPrivacy.node.js"
+    ],
+    "strict": true
   },
   "repository": {
     "type": "git",
     "url": "git+https://github.com/ncserny/betterprivacy-tarnkappe.git",
     "directory": "integrations/n8n"
   },
-  "license": "Apache-2.0",
-  "author": "BetterPrivacy",
+  "license": "MIT",
+  "author": {
+    "name": "BetterPrivacy",
+    "url": "https://betterprivacy.me",
+    "email": "5199712+ncserny@users.noreply.github.com"
+  },
   "homepage": "https://betterprivacy.me/developers/integrations",
   "bugs": {
     "url": "https://github.com/ncserny/betterprivacy-tarnkappe/issues"
+  },
+  "publishConfig": {
+    "access": "public"
   }
 }
