@@ -1,6 +1,6 @@
 # BetterPrivacy for LlamaIndex
 
-Use a text-only transformation to mask personal data before splitting documents or creating embeddings. Requires Python 3.10+ and LlamaIndex Core 0.14.26 or later in the 0.14 series.
+Use a text-only transformation to mask personal data before splitting documents or creating embeddings. Requires Python 3.11+ and LlamaIndex Core 0.14.26 or later in the 0.14 series.
 
 ```sh
 python -m pip install "betterprivacy-llamaindex @ git+https://github.com/ncserny/betterprivacy-tarnkappe.git@main#subdirectory=integrations/llamaindex"
