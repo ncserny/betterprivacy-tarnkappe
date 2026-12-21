@@ -4,23 +4,36 @@ on:
     paths: ['integrations/n8n/**', 'integrations/kong/**', '.github/workflows/distribution.yml', 'integrations/preview-version']
   push:
     branches: [main]
-    paths: ['integrations/preview-version']
+    paths: ['integrations/preview-version', 'integrations/n8n/stage-version']
   workflow_dispatch:
     inputs:
       publish_npm:
         type: boolean
         default: false
-        description: Publish the tested n8n tarball using its npm trusted publisher
+        description: Stage the tested n8n tarball on npm for maintainer approval
 permissions:
   contents: read
 jobs:
   package:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
+    outputs:
+      preview: ${{ steps.release.outputs.preview }}
+      stage: ${{ steps.release.outputs.stage }}
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 2
+      - id: release
+        if: github.event_name == 'push'
+        run: |
+          if ! git diff --quiet HEAD^ HEAD -- integrations/preview-version; then
+            echo "preview=true" >> "$GITHUB_OUTPUT"
+          fi
+          if ! git diff --quiet HEAD^ HEAD -- integrations/n8n/stage-version; then
+            echo "stage=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -28,10 +41,14 @@ jobs:
         working-directory: integrations/n8n
         run: |
           mkdir -p ../../dist
-          cp ../../LICENSE .
+          test "$(node -p 'require("./package.json").license')" = MIT
+          grep -qx 'MIT License' LICENSE
+          test "$(node -p 'require("./package.json").version')" = "$(cat stage-version)"
           npm install --ignore-scripts --no-fund --no-audit
           npm test
-          npm pack --pack-destination ../../dist
+          npm run lint
+          npm run scan
+          npm pack --ignore-scripts --pack-destination ../../dist
           npm publish --access public --dry-run ../../dist/*.tgz
       - name: Build and reinstall the LuaRock
         run: |
@@ -54,7 +71,7 @@ jobs:
           if-no-files-found: error
   preview:
     needs: package
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: needs.package.outputs.preview == 'true' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
@@ -74,7 +91,7 @@ jobs:
             *.rock *.tgz SHA256SUMS
   npm:
     needs: package
-    if: github.event_name == 'workflow_dispatch' && inputs.publish_npm && github.ref == 'refs/heads/main'
+    if: github.ref == 'refs/heads/main' && (needs.package.outputs.stage == 'true' || (github.event_name == 'workflow_dispatch' && inputs.publish_npm))
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -87,4 +104,18 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: integration-packages
-      - run: sha256sum -c SHA256SUMS && npm publish --provenance --access public ./*.tgz
+      - name: Verify the tested package
+        run: |
+          sha256sum -c SHA256SUMS
+          tar -xOf ./*.tgz package/package.json | node -e '
+            const pkg = JSON.parse(require("fs").readFileSync(0, "utf8"));
+            if (pkg.name !== "@betterprivacy/n8n-nodes-betterprivacy" || pkg.license !== "MIT") process.exit(1)'
+      - name: Stage on npm with build provenance
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.N8N_NPM_STAGE_TOKEN }}
+        run: |
+          if [ -z "$NODE_AUTH_TOKEN" ]; then
+            echo "::error::Set the N8N_NPM_STAGE_TOKEN Actions secret and rerun this job."
+            exit 1
+          fi
+          npm stage publish --ignore-scripts --provenance --access public ./*.tgz

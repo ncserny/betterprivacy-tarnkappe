@@ -1,3 +1,4 @@
+import { NodeConnectionTypes, NodeOperationError } from "n8n-workflow";
 import type {
   IExecuteFunctions,
   INodeExecutionData,
@@ -7,15 +8,36 @@ import type {
 export class BetterPrivacy implements INodeType {
   description: INodeTypeDescription = {
     displayName: "BetterPrivacy",
+    icon: {
+      light: "file:betterprivacy.svg",
+      dark: "file:betterprivacy-dark.svg",
+    },
+    subtitle: '={{$parameter["operation"]}}',
+    usableAsTool: true,
     name: "betterPrivacy",
     group: ["transform"],
     version: 1,
     description: "Send text to BetterPrivacy for redaction",
     defaults: { name: "BetterPrivacy" },
-    inputs: ["main"],
-    outputs: ["main"],
+    inputs: [NodeConnectionTypes.Main],
+    outputs: [NodeConnectionTypes.Main],
     credentials: [{ name: "betterPrivacyApi", required: true }],
     properties: [
+      {
+        displayName: "Operation",
+        name: "operation",
+        type: "options",
+        noDataExpression: true,
+        options: [
+          {
+            name: "Redact",
+            value: "redact",
+            action: "Redact personal data",
+            description: "Mask personal data in plain text",
+          },
+        ],
+        default: "redact",
+      },
       {
         displayName: "Text",
         name: "text",
@@ -56,7 +78,11 @@ export class BetterPrivacy implements INodeType {
           pairedItem: { item: i },
         });
       } catch {
-        throw new Error("BetterPrivacy redaction failed for item " + (i + 1));
+        throw new NodeOperationError(
+          this.getNode(),
+          "BetterPrivacy redaction failed for item " + (i + 1),
+          { itemIndex: i },
+        );
       }
     }
     return [output];
