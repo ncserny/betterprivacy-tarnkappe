@@ -30,6 +30,7 @@ jobs:
           cp *.tgz *.test.ts test.ts "$temp/"
           cd "$temp"
           npm init -y >/dev/null
+          npm pkg set type=module
           npm install --ignore-scripts ./*.tgz tsx ai@6 @betterprivacy/sdk@0.2.1 @ai-sdk/provider@3
           sed -i 's|"./index"|"@betterprivacy/vercel-ai"|g' *.ts
           node --import tsx test.ts
