@@ -1,0 +1,21 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "betterprivacy-openai-agents"
+version = "0.1.0"
+description = "BetterPrivacy input and output guardrails for the OpenAI Agents SDK"
+requires-python = ">=3.10"
+license = "Apache-2.0"
+readme = "README.md"
+dependencies = ["betterprivacy-sdk>=0.2.1,<1", "openai-agents>=0.4,<1"]
+
+[tool.setuptools]
+py-modules = ["betterprivacy_guardrails"]
+
+[project.urls]
+Homepage = "https://betterprivacy.me/developers/integrations"
+Repository = "https://github.com/ncserny/betterprivacy-tarnkappe"
+Documentation = "https://github.com/ncserny/betterprivacy-tarnkappe/tree/main/integrations/openai-agents"
+Issues = "https://github.com/ncserny/betterprivacy-tarnkappe/issues"

@@ -1,10 +1,9 @@
 # BetterPrivacy for OpenAI Agents (Python)
 
-Install `python -m pip install openai-agents betterprivacy-sdk==0.2.1` and copy
-[betterprivacy_guardrails.py](betterprivacy_guardrails.py) into your server.
+Install `python -m pip install betterprivacy-openai-agents`.
 Set OPENAI_API_KEY and BETTERPRIVACY_API_KEY in the server environment.
 Use synthetic data with the hosted preview. The detector sees the original
-input and output. For local detection, configure the [Python client](../../sdk/python/).
+input and output. For local detection, configure the [Python client](https://github.com/ncserny/betterprivacy-tarnkappe/tree/main/sdk/python/).
 
 ```python
 from agents import (
