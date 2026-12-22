@@ -1,0 +1,31 @@
+name: Verify public installs
+on: pull_request
+permissions:
+  contents: read
+jobs:
+  install:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: |
+          cp integrations/vercel/{test,stream.test}.ts integrations/openai-agents/test_guardrails.py "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP"
+          npm init -y >/dev/null
+          npm pkg set type=module
+          npm install @betterprivacy/vercel-ai @betterprivacy/sdk ai@6 @ai-sdk/openai@3
+          npm install --ignore-scripts tsx
+          sed -i 's|"./index"|"@betterprivacy/vercel-ai"|g' *.ts
+          node --import tsx test.ts
+          node --import tsx stream.test.ts
+      - run: |
+          cd "$RUNNER_TEMP"
+          python -m pip install "git+https://github.com/ncserny/betterprivacy-tarnkappe.git@8765fba9aecb77c49ce2992b886e5e539028e23f#subdirectory=integrations/openai-agents"
+          python test_guardrails.py -v
