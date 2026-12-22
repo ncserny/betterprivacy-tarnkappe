@@ -1,0 +1,87 @@
+name: Release AI adapters
+on:
+  pull_request:
+    paths: ['integrations/vercel/**', 'integrations/openai-agents/**', '.github/workflows/ai-release.yml', 'integrations/ai-version']
+  push:
+    branches: [main]
+    paths: ['integrations/ai-version']
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Pack and test the npm tarball
+        run: |
+          cd integrations/vercel
+          npm install --ignore-scripts --no-package-lock
+          npm pack
+          test -f "betterprivacy-vercel-ai-$(cat ../ai-version).tgz"
+          temp=$(mktemp -d)
+          cp *.tgz *.test.ts test.ts "$temp/"
+          cd "$temp"
+          npm init -y >/dev/null
+          npm pkg set type=module
+          npm install --ignore-scripts ./*.tgz tsx ai@6 @betterprivacy/sdk@0.2.1 @ai-sdk/provider@3
+          sed -i 's|"./index"|"@betterprivacy/vercel-ai"|g' *.ts
+          node --import tsx test.ts
+          node --import tsx stream.test.ts
+      - name: Build and test the installed wheel
+        run: |
+          cd integrations/openai-agents
+          python -m pip install build twine
+          python -m build
+          python -m twine check --strict dist/*
+          test -f "dist/betterprivacy_openai_agents-$(cat ../ai-version)-py3-none-any.whl"
+          python -m pip install dist/*.whl
+          cp test_guardrails.py "$RUNNER_TEMP/"
+          cd "$RUNNER_TEMP"
+          python test_guardrails.py -v
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: integrations/openai-agents/dist/
+      - uses: actions/upload-artifact@v4
+        with:
+          name: node-dist
+          path: integrations/vercel/*.tgz
+  npm:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: node-dist
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          registry-url: https://registry.npmjs.org
+      - run: npm publish --access public --ignore-scripts ./*.tgz
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+  pypi:
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    environment: pypi
+    permissions:
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist
+      - uses: pypa/gh-action-pypi-publish@release/v1

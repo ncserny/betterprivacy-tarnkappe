@@ -1,0 +1,22 @@
+name: Scalar authenticated check
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['integrations/ai-version']
+permissions:
+  contents: read
+jobs:
+  scalar:
+    if: github.ref == 'refs/heads/main'
+    environment: n8n-live
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m pip install playwright==1.56.0
+      - run: python3 integrations/check_scalar.py
+        env:
+          BETTERPRIVACY_API_KEY: ${{ secrets.BETTERPRIVACY_API_KEY }}

@@ -1,0 +1,37 @@
+{
+  "name": "@betterprivacy/vercel-ai",
+  "version": "0.1.0",
+  "license": "Apache-2.0",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/ncserny/betterprivacy-tarnkappe.git",
+    "directory": "integrations/vercel"
+  },
+  "type": "module",
+  "engines": {
+    "node": ">=20"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "import": "./index.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts"
+  ],
+  "scripts": {
+    "build": "tsc index.ts --strict --skipLibCheck --target es2022 --module nodenext --declaration",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "typescript": "5.9.3"
+  },
+  "description": "Redact personal data from text prompts before Vercel AI SDK generation and streaming",
+  "peerDependencies": {
+    "@betterprivacy/sdk": ">=0.2.1 <1",
+    "@ai-sdk/provider": "^3.0.0",
+    "ai": "^6.0.0"
+  }
+}
