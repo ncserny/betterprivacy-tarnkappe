@@ -261,14 +261,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        -150,
-        -450
+        -140,
+        -340
       ],
       "parameters": {
-        "width": 600,
-        "height": 300,
-        "color": 5,
-        "content": "## 1. Configure intake\nCreate a Header Auth credential for the webhook (for example `X-Intake-Key`). Use a long random secret and HTTPS. POST JSON with an opaque UUID `ticket_id` and plain `text` (\u2264 8,000 characters); additional fields are discarded. Keep raw tickets in your help desk. Manual sample runs without webhook activation."
+        "width": 940,
+        "height": 130,
+        "color": 7,
+        "content": "## Authenticate and validate\nRun the synthetic example or send an authenticated ticket. Allow only an opaque UUID and text; reject malformed input. Invalid tickets go to review."
       }
     },
     {
@@ -277,14 +277,14 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        460,
-        -450
+        825,
+        -340
       ],
       "parameters": {
         "width": 740,
-        "height": 300,
-        "color": 5,
-        "content": "## 2. Configure BetterPrivacy\nSelect a dedicated Bearer Auth credential on **Redact only ticket body**. Use invented text with the hosted preview. For sensitive production use, point that node to your approved self-hosted redactor. n8n and the redactor see original input. Disable execution storage, external tracing and body logging. Zero matches or malformed results intentionally go to review. Detection is not a guarantee of anonymity."
+        "height": 130,
+        "color": 7,
+        "content": "## Redact and validate\nSend only the ticket body to BetterPrivacy. Require a positive detection count and changed text. Missing or malformed responses and zero matches go to review."
       }
     },
     {
@@ -293,14 +293,30 @@
       "type": "n8n-nodes-base.stickyNote",
       "typeVersion": 1,
       "position": [
-        1250,
-        -500
+        1590,
+        -450
       ],
       "parameters": {
-        "width": 1120,
-        "height": 300,
-        "color": 5,
-        "content": "## 3. Configure model and use decision\nSelect a separate OpenAI Bearer Auth credential on **Classify masked ticket**. The model receives only masked text, not the UUID, headers or source metadata. It returns a constrained category and certainty. A suggested category is not a guarantee; let an authorized human verify. Errors and uncertain results go to `review`. The webhook returns only ticket_id, queue, reason and requires_human_review. No message is sent or ticket changed. Provider charges may apply."
+        "width": 650,
+        "height": 130,
+        "color": 7,
+        "content": "## Suggest a support queue\nClassify only the masked body. Return minimal routing metadata. Uncertain, other, invalid or failed classification goes to human review. No customer reply or ticket update is sent."
+      }
+    },
+    {
+      "id": "f1b5030c-219d-5b57-98f9-c89faca094db",
+      "name": "Overview and setup",
+      "type": "n8n-nodes-base.stickyNote",
+      "typeVersion": 1,
+      "position": [
+        -880,
+        -450
+      ],
+      "parameters": {
+        "width": 680,
+        "height": 740,
+        "color": 1,
+        "content": "### How it works\nSupport teams can suggest a queue for incoming tickets without sending the original body or ticket ID to the language model. A Header Auth webhook accepts a UUID and text; a manual trigger provides a synthetic example. BetterPrivacy masks the body first. Invalid intake, failed or unverified masking, and uncertain model results go to human review. The output contains only the ticket ID, suggested queue, reason code and review flag. It never replies to a customer or changes the help desk.\n\n### Setup\n1. Create a long random secret in an n8n Header Auth credential (e.g. `X-Intake-Key`) and select it on the webhook.\n2. Select a dedicated BetterPrivacy HTTP Bearer Auth credential on the redaction request; see [API docs](https://api.betterprivacy.me/docs).\n3. Select a separate OpenAI HTTP Bearer Auth credential with GPT-4.1-mini access. Provider charges may apply.\n4. Run the synthetic sample. Activate the workflow and POST JSON with `ticket_id` (UUID) and `text` (up to 8,000 characters) over HTTPS. Test a malformed ticket and confirm it returns review.\n\n### Customization\nFor real sensitive tickets use an approved self-hosted redactor. n8n and the redactor receive original text; disable execution storage, external tracing and body logging. Masking is not guaranteed anonymity. Keep raw tickets in your help desk and use invented text with hosted previews. Have an authorized reviewer verify suggested categories."
       }
     }
   ],
