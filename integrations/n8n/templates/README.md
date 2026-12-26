@@ -32,3 +32,21 @@ On 21 December 2026 all six examples also ran against local Rust, a Qwen3 0.6B t
 The [n8n live template check](https://github.com/ncserny/betterprivacy-tarnkappe/actions/workflows/n8n-live.yml) runs manually on main. It imports the three standard HTTP templates into temporary n8n, uses a disposable Qdrant collection and tests the synthetic examples against hosted BetterPrivacy and OpenAI. It does not publish to the n8n directory.
 
 Configure OPENAI_API_KEY and BETTERPRIVACY_API_KEY as Actions secrets in the n8n-live environment. Use dedicated restricted test keys. A normal run makes three redaction requests, two chat completions and one embedding request. Provider charges and automatic retries are possible. The job checks the outputs and discards the containers without uploading execution data. Remove the test keys when finished.
+
+## Production-style support intake (review first)
+
+Import [support-intake.json](support-intake.json) as a separate workflow. It uses only built-in n8n nodes and works independently of the community-node review. It does not update a help desk or send replies. The manual trigger uses one invented ticket; the webhook is inactive until you publish the workflow.
+
+1. Configure a **Header Auth** credential for the webhook with a unique, random secret (e.g. header name `X-Intake-Key`). Configure separate **Bearer Auth** credentials for BetterPrivacy and OpenAI in the corresponding HTTP Request nodes. Never put keys in the workflow JSON. Use invented data with the hosted BetterPrivacy preview. For real data, configure an approved redaction endpoint and review data retention and processing terms first.
+2. Run the synthetic sample; it should suggest `billing`. The model is sent only the text returned by redaction, not the ticket ID, webhook headers, original body or any other input fields. If needed, change the OpenAI model to one supporting JSON Schema structured output.
+3. Publish only after you have tested with your own credentials and an approved HTTPS deployment. POST one JSON object with an opaque UUID and a string of 1–8,000 characters, for example:
+
+   ```json
+   {"ticket_id":"476f97f8-8566-4b6f-9f62-3a4da4200e11","text":"I was billed twice. Contact demo@example.org about a refund."}
+   ```
+
+4. The caller receives a fixed-schema JSON decision (`ticket_id`, `queue`, `reason`, `requires_human_review`). A valid UUID is echoed to allow correlation in the caller's own support system. Do not use an email, customer name or other personal identifier as the ticket ID. `review` is a normal outcome, not a workflow error: route invalid input, malformed/failed redaction, zero detections, unchanged text, model failure, refusal or uncertain/unexpected categories to a trusted human reviewer using the original help-desk ticket. Do not retry with the unmasked body. Treat suggested queues as recommendations; review before acting.
+
+The conservative masking gate requires a positive integer detection count and a changed, nonempty string before a model request. This intentionally routes even non-PII text with zero detections to review. It does **not** prove the returned text is free of PII. n8n and the configured redactor receive the original body; the model sees the detector's output. Disable execution storage, pinned data, external tracing, request/body logging and failure payload propagation, and verify your deployment's retention policy. The template turns off n8n success/error/manual execution saving and execution-progress persistence. Manual UI runs may still display input and intermediate data; use synthetic tickets only.
+
+Run `node integrations/n8n/test-support-intake.cjs` from the repository root for deterministic contract and branch tests. A disposable n8n runtime test with synthetic providers is recommended before distribution; no production provider keys or real customer data are required for that test.
