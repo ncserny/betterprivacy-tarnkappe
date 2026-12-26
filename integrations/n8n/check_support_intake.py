@@ -67,12 +67,13 @@ def main():
     endpoint = 'http://127.0.0.1:' + str(mock.server_port)
     c = httpx.Client(base_url=N8N + '/rest/', trust_env=False, timeout=60, headers={'browser-id': 'support-intake-ci', 'origin': N8N})
     try:
-        for _ in range(90):
+        for _ in range(180):
             try:
                 if c.get(N8N + '/healthz/readiness').is_success:
                     break
             except httpx.TransportError:
-                time.sleep(1)
+                pass
+            time.sleep(1)
         else:
             raise RuntimeError('Disposable n8n not ready')
 
