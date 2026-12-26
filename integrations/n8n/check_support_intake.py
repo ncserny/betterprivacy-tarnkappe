@@ -103,8 +103,14 @@ def main():
         require(workflow['name'] == w['name'], 'Import failed')
         post('workflows/'+workflow['id']+'/activate', versionId=workflow['versionId'])
         url = N8N+'/webhook/betterprivacy-support-intake'
-        anonymous = httpx.post(url, json={'ticket_id':TICKET_ID,'text':BODY}, trust_env=False, timeout=20)
-        require(anonymous.status_code in (401,403), 'Anonymous webhook accepted')
+        # The publication outbox registers the webhook asynchronously. Wait for the registered route.
+        for _ in range(45):
+            anonymous = httpx.post(url, json={'ticket_id':TICKET_ID,'text':BODY}, trust_env=False, timeout=20)
+            if anonymous.status_code != 404:
+                break
+            time.sleep(1)
+        require(anonymous.status_code in (401,403), f'Webhook authentication check returned HTTP {anonymous.status_code}')
+        require(not state['requests'], 'Unauthenticated request reached a provider')
         cases = [
             ('valid','billing','billing','category_suggested',2,{'text':BODY,'ticket_id':TICKET_ID}),
             ('valid','uncertain','review','classification_uncertain',2,{'text':BODY,'ticket_id':TICKET_ID}),
