@@ -20,7 +20,9 @@ data in a text so it can be flagged or hidden.
 - **Local processing:** the Python library and Rust binary can process text on your machine without a hosted API key.
 - **Open:** code, weights, training script and benchmark are all in this repository.
 
-> **Status: v0.8.2.** Adds French and Spanish (v0.8.0) and cuts memory to 200 MB (v0.8.1). v0.8.2 retrains the tagger:
+> **Status: v0.8.3.** Same tagger as v0.8.2, with new pattern rules: German and Austrian social insurance numbers, German tax IDs,
+> German and Austrian VAT numbers, vehicle identification numbers and IPv6 addresses.
+> v0.8 adds French and Spanish (v0.8.0) and cuts memory to 200 MB (v0.8.1). v0.8.2 retrains the tagger:
 > English organisations and German are now better than in v0.7 (Presidio organisations 98.5%, German news F1 +0.05). Meets its [release bar](#release-bar) on 60 real French and Spanish
 > pages and on the English/German challenge set; weaker on informal text. Read [Limits](#limits) before relying on it.
 

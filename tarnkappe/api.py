@@ -12,7 +12,7 @@ from pydantic import BaseModel, Field
 
 from .detect import Detector
 
-app = FastAPI(title="PII Detector", version="0.8.2")
+app = FastAPI(title="PII Detector", version="0.8.3")
 detector = Detector()
 
 
