@@ -4,10 +4,12 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 stage=$(mktemp -d)
 cleanup() {
-  if [[ -n "${server_pid:-}" ]]; then
-    kill "$server_pid" || true
-    wait "$server_pid" || true
-  fi
+  for pid in "${server_pid:-}" "${stub_pid:-}"; do
+    if [[ -n "$pid" ]]; then
+      kill "$pid" || true
+      wait "$pid" || true
+    fi
+  done
   rm -rf "$stage"
 }
 trap cleanup EXIT
@@ -24,5 +26,9 @@ PORT=18083 BIND=127.0.0.1 "${TARNKAPPE_BIN:-rust/target/release/tarnkappe}" serv
 server_pid=$!
 curl -fsS --retry 5 --retry-connrefused http://127.0.0.1:18083/healthz
 kill -0 "$server_pid"
+# The hosted API's other routes (skill check, tracker check, breaches, usage) get a stand-in.
+python3 sdk/stub.py 18084 &
+stub_pid=$!
+curl -sS -o /dev/null --retry 5 --retry-connrefused http://127.0.0.1:18084/v1/usage
 "$stage/env/bin/python" "$stage/check.py"
 node "$stage/check.mjs"
