@@ -33,5 +33,15 @@ Output checks happen after generation. Never stream unchecked events or log
 exceptions, traces or run history. Do not rely on these checks for tools,
 sessions, handoffs, instructions, or intermediate model calls.
 
+## Let the agent check skills, web pages and breaches
+
+```python
+from betterprivacy_guardrails import check_tools
+
+agent = Agent(name="Help", tools=check_tools(BetterPrivacy()))
+```
+
+The tools are `check_skill`, `check_trackers` and `search_breaches`. The tools need the hosted API and a project key; a local Tarnkappe does not have them. Each call makes one request and counts once against the project quota. A skill check can take over a minute. The result holds the level, the score, the summary and each finding's severity, category and title. Text quoted from the checked skill or page is left out: it can hold instructions written for a model. A clean level means no known trick was found, not that the content is safe. The breach list names organisations only and cannot tell whether a particular person is affected.
+
 Run `python test_guardrails.py -v` with no keys to exercise the SDK runner
 with a fake detector and model.

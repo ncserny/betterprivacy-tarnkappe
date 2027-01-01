@@ -1,6 +1,6 @@
 {
   "name": "@betterprivacy/vercel-ai",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "license": "Apache-2.0",
   "repository": {
     "type": "git",
@@ -28,9 +28,9 @@
   "devDependencies": {
     "typescript": "5.9.3"
   },
-  "description": "Redact personal data from text prompts before Vercel AI SDK generation and streaming",
+  "description": "Redact personal data from text prompts before Vercel AI SDK generation and streaming, with skill, tracker and breach tools",
   "peerDependencies": {
-    "@betterprivacy/sdk": ">=0.2.1 <1",
+    "@betterprivacy/sdk": ">=0.3.0 <1",
     "@ai-sdk/provider": "^3.0.0",
     "ai": "^6.0.0"
   }
