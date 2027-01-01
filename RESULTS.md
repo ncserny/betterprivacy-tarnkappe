@@ -274,6 +274,31 @@ Two changes were then made after looking at these errors (so the figures below a
 Company detections remain the weak point: on pages with few real companies most company hits are wrong. Persons, e-mail
 addresses, phone numbers and addresses are the reliable part of v0.3.0.
 
+## v0.8.3: German and Austrian identifiers, VINs and IPv6
+
+New pattern rules; the tagger is the v0.8.2 one, unchanged. The Rust runtime has the same rules.
+
+| Identifier | Reported as | Accepted when |
+| --- | --- | --- |
+| German pension insurance number (`15 070649 C 103`) | `NATIONAL_ID` | check digit and birth date are valid |
+| Austrian social insurance number (`1237 010180`) | `NATIONAL_ID` | check digit and birth date are valid; ten plain digits only after "SVNR", "Sozialversicherungsnummer" and similar |
+| German tax ID (`86 095 742 719`) | `TAX_ID` (new type) | check digit and repeated-digit rule hold; eleven plain digits only after "Steuer-ID", "IdNr", "TIN" and similar |
+| German and Austrian VAT number (`DE136695976`, `ATU13585627`) | `TAX_ID` (new type) | check digit is valid |
+| Vehicle identification number (`WVWZZZ1JZ3W386752`) | `VEHICLE_ID` (new type) | 17 characters without I, O, Q, ending in four digits, a letter in the first three |
+| IPv6 address (`2001:db8::8a2e:370:7334`) | `IP_ADDRESS` | parses as IPv6 and contains a digit |
+
+The label of an identifier is no longer read as a name: at the start of a line the tagger took "Steuer" in
+"Steuer-ID", "Patienten" in "Patienten-ID" or "SV" in "SV-Nr" for a person or a company. "Herr Steuer" stays a person.
+
+What was measured:
+
+- `python bench.py` gives the v0.8.2 figures above, apart from two that moved by 0.001 (synthetic recall 0.985 to
+  0.986; challenge-set F1 0.918 to 0.919). Every release bar passes.
+- In about 5.7 million characters of German, English and French Wikipedia text the new rules flag nothing.
+- The new rules are covered by unit tests on published example numbers only. There is no labelled test set with
+  these identifiers in real text, so their recall on real documents is not measured. A vehicle identification number
+  has no check digit in Europe: that rule goes by shape alone.
+
 ## v0.8.2: English organisations and German recovered
 
 v0.8.0 lost some English organisation and German accuracy against v0.7 (see the next sections). On development data
