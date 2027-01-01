@@ -42,6 +42,9 @@ usage = bp.usage()  # costs no request
 - `breaches` lists organisations, newest first. It holds no personal data and cannot tell
   whether a particular person is affected. Filters: `q`, `country`, `sector`, `basis`,
   `data`, `since`, `lang` (en, de, fr, es) and `limit` (1 to 100, default 25).
+  Where known, an entry also has the organisation's `domain`, when the breach happened
+  (`occurred_on`, a month or a day) and how exposed `passwords` were stored (`plain`,
+  `weak`, `strong` or `unknown`).
 - The two checks read other sites and can take over a minute. They use `check_timeout`
   (default 120 seconds), not `timeout`.
 - On failure, `exc.code` carries the API's reason when it gives one (`invalid_url`,

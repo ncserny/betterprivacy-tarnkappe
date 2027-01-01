@@ -47,6 +47,8 @@ assert found["total"] == 1 and found["breaches"][0]["people"] is None
 assert found["breaches"][0]["summary"] == (
     '{"country": "DE", "limit": "5", "q": "two words", "since": "2027-01-01"}')
 assert hosted.breaches()["breaches"][0]["summary"] == "{}"
+entry = found["breaches"][0]
+assert (entry["domain"], entry["occurred_on"], entry["passwords"]) == ("example.com", "2026-12", "weak")
 assert hosted.usage()["requests_per_minute"] == 10
 for call, status, code, wait in [
         (lambda: hosted.tracker_check("localhost"), 422, "invalid_url", None),

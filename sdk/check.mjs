@@ -40,6 +40,8 @@ assert.equal(found.total, 1);
 assert.equal(found.breaches[0].people, null);
 assert.equal(found.breaches[0].summary, '{"country": "DE", "limit": "5", "q": "two words", "since": "2027-01-01"}');
 assert.equal((await hosted.breaches()).breaches[0].summary, "{}");
+const entry = found.breaches[0];
+assert.deepEqual([entry.domain, entry.occurred_on, entry.passwords], ["example.com", "2026-12", "weak"]);
 assert.equal((await hosted.usage()).requests_per_minute, 10);
 for (const [call, status, code, wait] of [
   [() => hosted.trackerCheck("localhost"), 422, "invalid_url", undefined],

@@ -95,6 +95,10 @@ class TrackerCheck(TypedDict):
 
 class _BreachDetails(TypedDict, total=False):
     day_unknown: bool  # True when only the month is known; the day is then the 1st.
+    domain: str | None  # The organisation's website, such as example.com.
+    occurred_on: str | None  # When it happened, as a month (YYYY-MM) or a day.
+    # How exposed passwords were stored; only when data includes passwords.
+    passwords: Literal["plain", "weak", "strong", "unknown"] | None
 
 
 class Breach(_BreachDetails):
