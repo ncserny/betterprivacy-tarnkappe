@@ -118,6 +118,14 @@ impl Detector {
         let mut spans = self.model(text)?;
         spans
             .retain(|e| e.kind != "PHONE" || !self.rules.invalid_identifier(&text[e.start..e.end]));
+        // A name, company or place has letters: "88123" is none of them.
+        spans.retain(|e| {
+            let letters = |w: &[char]| w.iter().all(|c| c.is_alphabetic());
+            let chars: Vec<char> = text[e.start..e.end].chars().collect();
+            !self.rules.identifier_label(text, e)
+                && (!matches!(e.kind, "PERSON" | "ORG" | "LOCATION")
+                    || chars.windows(2).any(letters))
+        });
         spans.extend(self.rules.find(text));
         self.rules.add_postcodes(text, &mut spans);
         Ok(render(text, spans))

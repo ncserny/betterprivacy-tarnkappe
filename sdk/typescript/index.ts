@@ -1,7 +1,22 @@
 export type Mode = "redact" | "pseudonymize";
 export type Json = null | boolean | number | string | Document;
 export type Document = Json[] | { [key: string]: Json };
-export interface Entity { type: string; start: number; end: number }
+/** Types the detector reports today. New ones may be added, so `Entity.type` also accepts any string. */
+export type EntityType =
+  | "PERSON"
+  | "ORG"
+  | "LOCATION"
+  | "STREET"
+  | "ZIP"
+  | "EMAIL"
+  | "PHONE"
+  | "IBAN"
+  | "CREDIT_CARD"
+  | "IP_ADDRESS"
+  | "NATIONAL_ID"
+  | "TAX_ID"
+  | "VEHICLE_ID";
+export interface Entity { type: EntityType | (string & {}); start: number; end: number }
 export interface Options {
   apiKey?: string;
   baseUrl?: string;

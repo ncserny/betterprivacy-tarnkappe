@@ -1,6 +1,6 @@
 {
   "name": "@betterprivacy/sdk",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "license": "Apache-2.0",
   "repository": {"type": "git", "url": "git+https://github.com/ncserny/betterprivacy-tarnkappe.git", "directory": "sdk/typescript"},
   "type": "module",

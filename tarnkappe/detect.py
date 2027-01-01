@@ -3,6 +3,7 @@
 Only needs numpy and onnxruntime.
 """
 import json
+import ipaddress
 import os
 import re
 
@@ -41,6 +42,18 @@ SIREN_AFTER = re.compile(r"^\s*(?:R\.?\s?C\.?\s?S\.?|RM)\b")
 BCE_RE = re.compile(r"(?<![\w.])(?:BE\s?)?[01]?\d{3}[ .]?\d{3}[ .]?\d{3}(?!\w|\.\d)")
 BCE_CUE = re.compile(r"(?i)(?:entreprise|BCE|KBO|TVA|BTW|VAT|RPM|RPR|ondernemingsnummer|onderneming)\W{0,6}(?:n[°o]\s*)?:?\s*$")              # Belgium: company number
 AHV_RE = re.compile(r"(?<![\w.])756[.]?\d{4}[.]?\d{4}[.]?\d{2}(?![\w.])")                          # Switzerland: AHV/AVS number
+# Germany: pension insurance number (Rentenversicherungsnummer), "15 070649 C 103": area, birth date, initial, serial, check
+RVNR_RE = re.compile(r"(?<!\w)\d{2} ?\d{6} ?[A-Z] ?\d{2} ?\d(?!\w)")
+# Austria: social insurance number, "1237 010180": serial, check digit, birth date
+SVNR_RE = re.compile(r"(?<![\w+.])[1-9]\d{3}[ /-]?\d{6}(?!\w|\.\d)")
+SVNR_CUE = re.compile(r"(?i)(?:SVNR|SV-?Nr|sozialversicherungs\w*|versicherungsnummer|VSNR)\D{0,15}$")
+# Tax numbers. Germany: tax identification number (Steuer-ID, 11 digits); VAT numbers of Germany and Austria.
+STEUERID_RE = re.compile(r"(?<![\w+.])[1-9]\d(?: ?\d{3}){3}(?!\w|\.\d)")
+STEUERID_CUE = re.compile(r"(?i)(?:steuer\W?id|identifikationsnummer|idnr|id-nr|\bTIN\b|tax\W?id)\D{0,15}$")
+VAT_RE = re.compile(r"(?<![\w-])(?:DE ?\d{3} ?\d{3} ?\d{3}|ATU ?\d{8})(?![\w-])")
+# Vehicle identification number (ISO 3779): 17 characters without I, O and Q, the last four are digits
+VIN_RE = re.compile(r"(?<![\w-])[A-HJ-NPR-Z0-9]{13}\d{4}(?![\w-])")
+IPV6_RE = re.compile(r"(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\w:])")
 IPV4_RE = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
 EXT = r"(?:\s?(?:x|ext\.?)\s?\d{1,5})?"
 PHONE_RE = re.compile(r"(?<!\d )(?<![\w.])(?:\+|00)\d{1,3}[\s\-/.]?(?:\(?\d{1,5}\)?[\s\-/.]?){2,5}\d{2,4}" + EXT + r"(?!\w)")
@@ -139,6 +152,16 @@ STREET_FIRST = re.compile(r"(?i)^(?:\d+\s*(?:bis|ter)?,?\s+)?(?:"
 USERNAME = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
 
 
+# The label of an identifier is not a name: "Steuer" in "Steuer-ID", "Patienten" in "Patienten-ID", "SV" in "SV-Nr",
+# or the label word itself ("IdNr"). "Herr Steuer" stays a person.
+ID_LABEL_AFTER = re.compile(r"-(?:IDs?|Id|Id-?Nr|Nr|Nummer|Number|No|Code)(?![^\W\d_])")
+ID_LABEL = re.compile(r"(?i)(?:id-?nr|ust-?id(?:-?nr)?|sv-?nr|vsnr)\.?")
+
+
+def identifier_label(text, s):
+    return bool(ID_LABEL_AFTER.match(text, s["end"]) or ID_LABEL.fullmatch(text[s["start"]:s["end"]]))
+
+
 def not_a_company(text, s):
     word = text[s["start"]:s["end"]]
     if STREETISH.search(word) or STREET_FIRST.match(word):
@@ -194,6 +217,70 @@ def _ahv_ok(s):
     return len(d) == 13 and (10 - sum(x * (3 if i % 2 else 1) for i, x in enumerate(d[:12])) % 10) % 10 == d[12]
 
 
+def _rvnr_ok(s):
+    s = s.replace(" ", "")
+    if not (1 <= int(s[2:4]) <= 31 and 1 <= int(s[4:6]) <= 12):
+        return False
+    digits = s[:8] + f"{ord(s[8]) - 64:02d}" + s[9:11]
+    total = sum(sum(divmod(int(c) * w, 10)) for c, w in zip(digits, (2, 1, 2, 5, 7, 1, 2, 1, 2, 1, 2, 1)))
+    return total % 10 == int(s[11])
+
+
+def _svnr_ok(s):
+    d = [int(c) for c in s if c.isdigit()]
+    if len(d) != 10 or not (1 <= d[4] * 10 + d[5] <= 31 and 1 <= d[6] * 10 + d[7] <= 12):
+        return False
+    return sum(x * w for x, w in zip(d[:3] + d[4:], (3, 7, 9, 5, 8, 4, 2, 1, 6))) % 11 == d[3]
+
+
+def _mod11_10(digits):
+    """Check digit of ISO 7064 MOD 11,10, used by the German tax ID and VAT number."""
+    p = 10
+    for c in digits:
+        p = ((int(c) + p) % 10 or 10) * 2 % 11
+    return (11 - p) % 10
+
+
+def _steuerid_ok(s):
+    s = re.sub(r"\D", "", s)
+    counts = sorted(s[:10].count(c) for c in set(s[:10]))
+    # one digit is written twice or three times, every other digit at most once
+    return len(s) == 11 and counts[-1] in (2, 3) and counts[:-1] == [1] * (len(counts) - 1) and _mod11_10(s[:10]) == int(s[10])
+
+
+def _vat_ok(s):
+    s = s.replace(" ", "")
+    if s.startswith("DE"):
+        return s[2] != "0" and _mod11_10(s[2:10]) == int(s[10])
+    d = [int(c) for c in s[3:]]                          # Austria: ATU + 8 digits
+    return (10 - (sum(d[0:7:2]) + sum(x // 5 + x * 2 % 10 for x in d[1:6:2]) + 4) % 10) % 10 == d[7]
+
+
+def _vin_ok(s):
+    return bool(re.search(r"[A-Z]", s[:3])) and sum(c.isalpha() for c in s) >= 2
+
+
+def _ipv6_ok(s):
+    if not any(c.isdigit() for c in s):                  # "dead::beef", "a::b" in code
+        return False
+    try:
+        ipaddress.IPv6Address(s)
+        return True
+    except ValueError:
+        return False
+
+
+def tax_id_spans(text):
+    """German tax identification number and German / Austrian VAT numbers, check digit verified. A tax ID written
+    as eleven plain digits counts only after a keyword ("Steuer-ID", "IdNr", "TIN")."""
+    out = []
+    for m in STEUERID_RE.finditer(text):
+        if _steuerid_ok(m.group()) and (not m.group().isdigit() or STEUERID_CUE.search(text[max(0, m.start() - 40):m.start()])):
+            out.append((m.start(), m.end()))
+    out += [(m.start(), m.end()) for m in VAT_RE.finditer(text) if _vat_ok(m.group())]
+    return out
+
+
 def _bce_ok(s):
     d = re.sub(r"\D", "", s)
     d = d.zfill(10) if len(d) == 9 else d
@@ -222,11 +309,15 @@ def _luhn_any(s):
 
 
 def national_id_spans(text):
-    """Spanish DNI/NIE, French NIR, Belgian national register number and Swiss AHV number, checksum-verified.
-    A Belgian number written as eleven plain digits counts only after a keyword ("registre national", "NISS")."""
+    """Spanish DNI/NIE, French NIR, Belgian national register number, Swiss AHV number and the German and Austrian
+    social insurance numbers, checksum-verified. A Belgian number written as eleven plain digits counts only after a
+    keyword ("registre national", "NISS"), an Austrian one written as ten plain digits only after "SVNR" and the like."""
     out = []
-    for rx, ok in ((DNI_RE, _dni_ok), (NIR_RE, _nir_ok), (AHV_RE, _ahv_ok)):
+    for rx, ok in ((DNI_RE, _dni_ok), (NIR_RE, _nir_ok), (AHV_RE, _ahv_ok), (RVNR_RE, _rvnr_ok)):
         out += [(m.start(), m.end()) for m in rx.finditer(text) if ok(m.group())]
+    for m in SVNR_RE.finditer(text):
+        if _svnr_ok(m.group()) and (not m.group().isdigit() or SVNR_CUE.search(text[max(0, m.start() - 40):m.start()])):
+            out.append((m.start(), m.end()))
     for m in NRN_RE.finditer(text):
         plain = m.group().isdigit()
         if _nrn_ok(m.group()) and (not plain or NRN_CUE.search(text[max(0, m.start() - 40):m.start()])):
@@ -248,12 +339,16 @@ def regex_spans(text, regions=PHONE_REGIONS):
             out.append(("IBAN", m.start(), m.end()))
     ids = national_id_spans(text)
     out += [("NATIONAL_ID", a, b) for a, b in ids]
-    ids = ids + company_id_spans(text)            # from here on: no phone or card inside an ID number
+    tax = [(a, b) for a, b in tax_id_spans(text) if all(b <= x or a >= y for x, y in ids)]
+    out += [("TAX_ID", a, b) for a, b in tax]
+    ids = ids + tax + company_id_spans(text)      # from here on: no phone or card inside an ID number
+    out += [("VEHICLE_ID", m.start(), m.end()) for m in VIN_RE.finditer(text) if _vin_ok(m.group())]
     for m in CARD_RE.finditer(text):
         if _luhn(m.group()) and all(m.end() <= a or m.start() >= b for a, b in ids):
             out.append(("CREDIT_CARD", m.start(), m.end()))
     for m in IPV4_RE.finditer(text):
         out.append(("IP_ADDRESS", m.start(), m.end()))
+    out += [("IP_ADDRESS", m.start(), m.end()) for m in IPV6_RE.finditer(text) if _ipv6_ok(m.group())]
     not_id = lambda a, b: all(b <= x or a >= y for x, y in ids)
     for rx in (PHONE_RE, PHONE2_RE):       # clear formats only; the model covers the rest
         for m in rx.finditer(text):
@@ -514,7 +609,7 @@ class Detector:
                         s["start"] += 1
                     while s["end"] > s["start"] and text[s["end"] - 1] in " ,-–":
                         s["end"] -= 1
-        model = [s for s in model if re.search(r"[^\W\d_]{2}", text[s["start"]:s["end"]])]
+        model = [s for s in model if re.search(r"[^\W\d_]{2}", text[s["start"]:s["end"]]) and not identifier_label(text, s)]
         for s in model:                                     # a street name is an address, not a company
             if s["type"] == "ORG" and (STREETISH.search(text[s["start"]:s["end"]]) or STREET_FIRST.match(text[s["start"]:s["end"]])):
                 s["type"] = "STREET"

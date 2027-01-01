@@ -100,11 +100,11 @@ The comparison uses 27 small examples. It keeps names together and maps ORGANIZA
 
 ## Known gaps
 
-The preview checks IBAN, payment card, Spanish DNI/NIE, French NIR, Belgian national register and Swiss AHV checksums. It also recognizes email (including %40), IPv4, common phone formats, postal codes and company suffixes. The Python phone library, name splitting, organization classifier, registration number exclusions and page profile remain outside this preview. Expect misses and false positives. Do not rely on this as the only privacy control. The local binary does not restore masked text, scan credentials or handle billing. The hosted service offers remote MCP at `https://api.betterprivacy.me/mcp` over Streamable HTTP with a project bearer token.
+The preview checks IBAN, payment card, Spanish DNI/NIE, French NIR, Belgian national register, Swiss AHV, German pension insurance and Austrian social insurance checksums (`NATIONAL_ID`), and the German tax ID and German and Austrian VAT number checksums (`TAX_ID`). It also recognizes vehicle identification numbers (`VEHICLE_ID`), email (including %40), IPv4 and IPv6, common phone formats, postal codes and company suffixes. Entity types: `PERSON`, `ORG`, `LOCATION`, `STREET`, `ZIP`, `EMAIL`, `PHONE`, `IBAN`, `CREDIT_CARD`, `IP_ADDRESS`, `NATIONAL_ID`, `TAX_ID`, `VEHICLE_ID`. The Python phone library, name splitting, organization classifier, registration number exclusions and page profile remain outside this preview. Expect misses and false positives. Do not rely on this as the only privacy control. The local binary does not restore masked text, scan credentials or handle billing. The hosted service offers remote MCP at `https://api.betterprivacy.me/mcp` over Streamable HTTP with a project bearer token.
 
 ## Development benchmark
 
-On the 87 fictional English and German records in the repository challenge set, the updated Rust preview and Python reference each covered 353 of 370 marked values in full. Rust masked 457 additional non-space characters outside the labels, Python 442. The count ignores entity type and treats even one exposed non-space character as a miss. These examples informed rule changes, so use a separate holdout before making production accuracy claims.
+On the 87 fictional English and German records in the repository challenge set, the updated Rust preview and Python reference each covered 353 of 370 marked values in full. Rust masked 455 additional non-space characters outside the labels, Python 442. The count ignores entity type and treats even one exposed non-space character as a miss. These examples informed rule changes, so use a separate holdout before making production accuracy claims.
 
 ## Developer API
 

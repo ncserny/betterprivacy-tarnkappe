@@ -106,8 +106,10 @@ The performance figures and detection rules below describe the Python reference 
 | `EMAIL` | pattern | laura@nordwind.de |
 | `IBAN` | pattern + mod-97 checksum | DE89 3704 0044 0532 0130 00 |
 | `CREDIT_CARD` | pattern + Luhn checksum | 4111 1111 1111 1111 |
-| `IP_ADDRESS` | pattern (IPv4) | 192.168.0.12 |
-| `NATIONAL_ID` | pattern + check digit or letter: Spanish DNI/NIE, French NIR, Belgian national register number, Swiss AHV | 12345678Z, 756.1234.5678.97 |
+| `IP_ADDRESS` | pattern (IPv4, IPv6) | 192.168.0.12, 2001:db8::8a2e:370:7334 |
+| `NATIONAL_ID` | pattern + check digit or letter: Spanish DNI/NIE, French NIR, Belgian national register number, Swiss AHV, German pension insurance number, Austrian social insurance number | 12345678Z, 756.1234.5678.97, 15 070649 C 103 |
+| `TAX_ID` | pattern + check digit: German tax ID (Steuer-ID), German and Austrian VAT numbers | 86 095 742 719, DE136695976 |
+| `VEHICLE_ID` | pattern: vehicle identification number (17 characters, no I, O or Q, ends in four digits) | WVWZZZ1JZ3W386752 |
 
 Since v0.8 the tagger and the rules also cover French and Spanish (France, French-speaking Switzerland, Belgium,
 Spain): phone formats, postcodes, legal forms (SARL, Sàrl, SRL, ASBL, S.L. …), titles, surname-first names and company

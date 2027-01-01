@@ -33,6 +33,18 @@ fixtures = [
     'Identifiant : 12345678A',
     'Identifiant : 756.1234.5678.98',
     'Identifiant : 85.07.30-033.29',
+    'Rentenversicherungsnummer: 15 070649 C 103',
+    'SVNR: 1237010180',
+    'Bestellung 1237010180 wurde versandt',
+    'Steuer-ID: 65929970489',
+    'Steuer-IdNr. 65929970489',
+    'Patienten-ID: 88123',
+    'Herr Steuer hat die Steuer-ID 65929970489.',
+    'USt-IdNr. DE136695976',
+    'UID ATU13585627',
+    'Fahrgestellnummer WVWZZZ1JZ3W386752',
+    'Login from 2001:db8::8a2e:370:7334',
+    'MAC 00:1A:2B:3C:4D:5E',
 ]
 os.environ['ORT_DYLIB_PATH'] = str(Path('target/model/libonnxruntime.so').resolve())
 detector = Detector()
