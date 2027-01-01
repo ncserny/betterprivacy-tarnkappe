@@ -53,7 +53,8 @@ class Handler(BaseHTTPRequestHandler):
             sent = dict(parse_qsl(url.query))
             entry = {"id": "example-2027-01", "org": "Example Ltd", "country": "DE",
                      "sector": "retail", "disclosed_on": "2027-01-01", "day_unknown": False,
-                     "people": None, "basis": "company", "data": ["emails"],
+                     "people": None, "basis": "company", "data": ["emails", "passwords"],
+                     "domain": "example.com", "occurred_on": "2026-12", "passwords": "weak",
                      "summary": json.dumps(sent, sort_keys=True, ensure_ascii=False),
                      "sources": [{"url": "https://example.com/notice", "site": "example.com"}],
                      "first_seen": "2027-01-01T00:00:00Z", "updated": "2027-01-01T00:00:00Z"}

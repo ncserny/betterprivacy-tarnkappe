@@ -72,8 +72,10 @@ export interface TrackerCheck {
 export type BreachSector = "health" | "finance" | "government" | "retail" | "technology" | "telecom" |
   "education" | "travel" | "media" | "energy" | "other";
 export type BreachBasis = "company" | "regulator" | "independent" | "claim" | "press";
-export type BreachData = "names" | "emails" | "phones" | "addresses" | "birthdates" | "ids" |
-  "passwords" | "financial" | "health" | "other";
+export type BreachData = "names" | "emails" | "usernames" | "phones" | "addresses" | "birthdates" |
+  "ids" | "passwords" | "financial" | "health" | "ips" | "location" | "employment" | "other";
+/** How exposed passwords were stored: readable, quickly undone, slow to undo, or not known. */
+export type BreachPasswords = "plain" | "weak" | "strong" | "unknown";
 export interface BreachSearch {
   /** Words to look for in the organisation's name and the summary. Every word must match. */
   q?: string;
@@ -92,16 +94,22 @@ export interface BreachSearch {
 export interface Breach {
   id: string;
   org: string;
+  /** The organisation's website, such as example.com, when known. */
+  domain?: string | null;
   country: string;
   sector: BreachSector;
   /** The day the breach became public, YYYY-MM-DD. */
   disclosed_on: string;
   /** True when only the month is known; the day in disclosed_on is then the 1st. */
   day_unknown?: boolean;
+  /** When the breach happened, as a month (YYYY-MM) or a day, when known. */
+  occurred_on?: string | null;
   /** People or accounts affected; null when nobody has given a number. */
   people: number | null;
   basis: BreachBasis;
   data: BreachData[];
+  /** Set only when data includes passwords and their storage has been looked at. */
+  passwords?: BreachPasswords | null;
   summary: string;
   sources: { url: string; site: string }[];
   first_seen: string;
