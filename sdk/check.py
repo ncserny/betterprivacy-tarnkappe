@@ -10,7 +10,7 @@ assert client.redact(email) == {"text": "[EMAIL]", "count": 1}
 assert client.pseudonymize(email)["text"] == "[EMAIL_1]"
 assert client.redact_json({"email": email, "id": 42})["data"] == {"email": "[EMAIL]", "id": 42}
 assert client.batch([email, email], "pseudonymize")["texts"] == ["[EMAIL_1]"] * 2
-assert client.redact("TIN 65929970489")["text"] == "TIN [TAX_ID]"
+assert client.redact("Steuer-ID: 65929970489")["text"] == "Steuer-ID: [TAX_ID]"
 assert client.redact("SVNR: 1237010180")["text"] == "SVNR: [NATIONAL_ID]"
 assert client.detect("WVWZZZ1JZ3W386752")["entities"] == [{"type": "VEHICLE_ID", "start": 0, "end": 17}]
 assert client.detect("fe80::1")["entities"] == [{"type": "IP_ADDRESS", "start": 0, "end": 7}]

@@ -46,6 +46,14 @@ def test_vat_numbers():
     assert ("IBAN", "DE89 3704 0044 0532 0130 00") in types("IBAN DE89 3704 0044 0532 0130 00")
 
 
+def test_identifier_label_is_not_a_name():
+    for text in ["Steuer-ID: 65929970489", "Steuer-ID 65929970489", "Steuer-IdNr. 65929970489", "Steuer-ID",
+                 "Patienten-ID: 88123", "SV-Nr: 1237010180"]:
+        assert kinds(text) <= {"TAX_ID", "NATIONAL_ID"}, (text, types(text))
+    assert ("LAST_NAME", "Steuer") in types("Herr Steuer hat die Steuer-ID 65929970489.")
+    assert ("LAST_NAME", "Müller-Lüdenscheidt") in types("Müller-Lüdenscheidt rief an.")
+
+
 def test_vehicle_identification_number():
     for number in ["WVWZZZ1JZ3W386752", "1HGCM82633A004352"]:
         assert ("VEHICLE_ID", number) in types(f"Fahrgestellnummer {number}, Erstzulassung 2019"), number

@@ -152,6 +152,16 @@ STREET_FIRST = re.compile(r"(?i)^(?:\d+\s*(?:bis|ter)?,?\s+)?(?:"
 USERNAME = re.compile(r"[a-z0-9]+(?:[-_.][a-z0-9]+)*")
 
 
+# The label of an identifier is not a name: "Steuer" in "Steuer-ID", "Patienten" in "Patienten-ID", "SV" in "SV-Nr",
+# or the label word itself ("IdNr"). "Herr Steuer" stays a person.
+ID_LABEL_AFTER = re.compile(r"-(?:IDs?|Id|Id-?Nr|Nr|Nummer|Number|No|Code)(?![^\W\d_])")
+ID_LABEL = re.compile(r"(?i)(?:id-?nr|ust-?id(?:-?nr)?|sv-?nr|vsnr)\.?")
+
+
+def identifier_label(text, s):
+    return bool(ID_LABEL_AFTER.match(text, s["end"]) or ID_LABEL.fullmatch(text[s["start"]:s["end"]]))
+
+
 def not_a_company(text, s):
     word = text[s["start"]:s["end"]]
     if STREETISH.search(word) or STREET_FIRST.match(word):
@@ -599,7 +609,7 @@ class Detector:
                         s["start"] += 1
                     while s["end"] > s["start"] and text[s["end"] - 1] in " ,-–":
                         s["end"] -= 1
-        model = [s for s in model if re.search(r"[^\W\d_]{2}", text[s["start"]:s["end"]])]
+        model = [s for s in model if re.search(r"[^\W\d_]{2}", text[s["start"]:s["end"]]) and not identifier_label(text, s)]
         for s in model:                                     # a street name is an address, not a company
             if s["type"] == "ORG" and (STREETISH.search(text[s["start"]:s["end"]]) or STREET_FIRST.match(text[s["start"]:s["end"]])):
                 s["type"] = "STREET"

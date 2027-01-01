@@ -104,7 +104,7 @@ The preview checks IBAN, payment card, Spanish DNI/NIE, French NIR, Belgian nati
 
 ## Development benchmark
 
-On the 87 fictional English and German records in the repository challenge set, the updated Rust preview and Python reference each covered 353 of 370 marked values in full. Rust masked 457 additional non-space characters outside the labels, Python 442. The count ignores entity type and treats even one exposed non-space character as a miss. These examples informed rule changes, so use a separate holdout before making production accuracy claims.
+On the 87 fictional English and German records in the repository challenge set, the updated Rust preview and Python reference each covered 353 of 370 marked values in full. Rust masked 455 additional non-space characters outside the labels, Python 442. The count ignores entity type and treats even one exposed non-space character as a miss. These examples informed rule changes, so use a separate holdout before making production accuracy claims.
 
 ## Developer API
 

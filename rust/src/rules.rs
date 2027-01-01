@@ -4,6 +4,8 @@ use regex::Regex;
 pub struct Rules {
     patterns: Vec<(&'static str, Regex)>,
     belgian_cue: Regex,
+    label_after: Regex,
+    label: Regex,
     austrian_cue: Regex,
     tax_cue: Regex,
     zip: Regex,
@@ -178,6 +180,8 @@ impl Rules {
             belgian_cue: Regex::new(
                 r"(?i)(?:registre national|n[°o]\s*national|NISS|INSZ|rijksregister|num[ée]ro national)\D{0,12}$",
             )?,
+            label_after: Regex::new(r"^-(?:IDs?|Id|Id-?Nr|Nr|Nummer|Number|No|Code)(?:\P{L}|$)")?,
+            label: Regex::new(r"(?i)^(?:id-?nr|ust-?id(?:-?nr)?|sv-?nr|vsnr)\.?$")?,
             austrian_cue: Regex::new(
                 r"(?i)(?:SVNR|SV-?Nr|sozialversicherungs\w*|versicherungsnummer|VSNR)\D{0,15}$",
             )?,
@@ -200,6 +204,10 @@ impl Rules {
                 && re.find(value).is_some_and(|m| m.as_str() == value)
                 && !national(kind, value)
         })
+    }
+    // The label of an identifier is not a name: "Steuer" in "Steuer-ID", "SV" in "SV-Nr", or "IdNr" itself.
+    pub fn identifier_label(&self, text: &str, e: &Entity) -> bool {
+        self.label_after.is_match(&text[e.end..]) || self.label.is_match(&text[e.start..e.end])
     }
     pub fn add_postcodes(&self, text: &str, spans: &mut Vec<Entity>) {
         for m in self.possible_zip.find_iter(text) {
@@ -454,6 +462,16 @@ mod tests {
         assert_eq!(r.find("DE89370400440532013000 for")[0].end, 22);
         assert_eq!(r.find("NISS: 85073003328")[0].kind, "NATIONAL_ID");
         assert_eq!(r.find("SVNR: 1237010180")[0].kind, "NATIONAL_ID");
+        let span = |start, end| Entity {
+            kind: "PERSON",
+            start,
+            end,
+        };
+        assert!(r.identifier_label("Steuer-ID: 65929970489", &span(0, 6)));
+        assert!(r.identifier_label("Steuer-IdNr. 65929970489", &span(7, 11)));
+        assert!(r.identifier_label("SV-Nr", &span(0, 2)));
+        assert!(!r.identifier_label("Herr Steuer hat die Steuer-ID", &span(5, 11)));
+        assert!(!r.identifier_label("Müller-Noack rief an", &span(0, 7)));
         assert_eq!(r.find("Steuer-ID: 65929970489.")[0].kind, "TAX_ID");
         let new = ["NATIONAL_ID", "TAX_ID", "VEHICLE_ID", "IP_ADDRESS"];
         for s in [
