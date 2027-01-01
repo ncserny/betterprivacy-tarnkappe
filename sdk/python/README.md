@@ -17,6 +17,37 @@ For local inference use `BetterPrivacy(base_url="http://127.0.0.1:8080", api_key
 The default socket timeout is 10 seconds. Catch `BetterPrivacyError` and inspect
 `exc.status` for HTTP failures. Each method makes one request.
 
+## Skill check, tracker check, breaches and usage
+
+These four use the hosted API; a local Tarnkappe answers them with 404.
+
+```python
+check = bp.skill_check("npx -y some-package")  # or skill text, a link, an MCP server address
+print(check["level"], check["score"], [f["title"] for f in check["findings"]])
+
+page = bp.tracker_check("https://example.com")
+print(page["level"], [f'{t["name"]} ({t["company"]})' for t in page["trackers"]])
+
+found = bp.breaches("hospital", country="DE", since="2026-12-01")
+print(found["total"], [f'{b["disclosed_on"]} {b["org"]}' for b in found["breaches"]])
+
+usage = bp.usage()  # costs no request
+```
+
+- `skill_check` reads the input and never runs it. It sends the text base64-encoded, so a
+  skill that contains attack commands is not stopped by a firewall on the way. A score of 0
+  means no known trick was found, not that the content is safe. Up to about 48 KiB of text.
+- `tracker_check` opens the page once and reads it. Tags that other scripts add later are
+  not seen.
+- `breaches` lists organisations, newest first. It holds no personal data and cannot tell
+  whether a particular person is affected. Filters: `q`, `country`, `sector`, `basis`,
+  `data`, `since`, `lang` (en, de, fr, es) and `limit` (1 to 100, default 25).
+- The two checks read other sites and can take over a minute. They use `check_timeout`
+  (default 120 seconds), not `timeout`.
+- On failure, `exc.code` carries the API's reason when it gives one (`invalid_url`,
+  `unreachable`, `not_html`, `rate_limited`, `quota_exceeded`), `exc.retry_after` the
+  seconds to wait and `exc.limit` the limit a 429 reached.
+
 ## Reversible masking
 
 ```python

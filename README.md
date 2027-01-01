@@ -37,7 +37,7 @@ data in a text so it can be flagged or hidden.
 
 ### Developer SDKs
 
-Install the server SDKs from [PyPI](https://pypi.org/project/betterprivacy-sdk/) or [npm](https://www.npmjs.com/package/@betterprivacy/sdk). Both have a 0.2.1 release.
+Install the server SDKs from [PyPI](https://pypi.org/project/betterprivacy-sdk/) or [npm](https://www.npmjs.com/package/@betterprivacy/sdk). Both have a 0.3.0 release, which adds the hosted API's skill check, tracker check, breach list and usage.
 
 ```sh
 python -m pip install betterprivacy-sdk

@@ -18,6 +18,37 @@ For local inference use `new BetterPrivacy({baseUrl: "http://127.0.0.1:8080", ap
 The default timeout is 10000 milliseconds. Catch `BetterPrivacyError` and inspect
 `error.status` for HTTP failures. Each method makes one request.
 
+## Skill check, tracker check, breaches and usage
+
+These four use the hosted API; a local Tarnkappe answers them with 404.
+
+```ts
+const check = await bp.skillCheck("npx -y some-package"); // or skill text, a link, an MCP server address
+console.log(check.level, check.score, check.findings.map(f => f.title));
+
+const page = await bp.trackerCheck("https://example.com");
+console.log(page.level, page.trackers.map(t => `${t.name} (${t.company})`));
+
+const { total, breaches } = await bp.breaches({ q: "hospital", country: "DE", since: "2026-12-01" });
+console.log(total, breaches.map(b => `${b.disclosed_on} ${b.org}`));
+
+const { requests, monthly_requests } = await bp.usage(); // costs no request
+```
+
+- `skillCheck` reads the input and never runs it. It sends the text base64-encoded, so a
+  skill that contains attack commands is not stopped by a firewall on the way. A score of 0
+  means no known trick was found, not that the content is safe. Up to about 48 KiB of text.
+- `trackerCheck` opens the page once and reads it. Tags that other scripts add later are
+  not seen.
+- `breaches` lists organisations, newest first. It holds no personal data and cannot tell
+  whether a particular person is affected. Filters: `q`, `country`, `sector`, `basis`,
+  `data`, `since`, `lang` (en, de, fr, es) and `limit` (1 to 100, default 25).
+- The two checks read other sites and can take over a minute. They use `checkTimeoutMs`
+  (default 120000), not `timeoutMs`.
+- On failure, `error.code` carries the API's reason when it gives one (`invalid_url`,
+  `unreachable`, `not_html`, `rate_limited`, `quota_exceeded`), `error.retryAfter` the
+  seconds to wait and `error.limit` the limit a 429 reached.
+
 ## Reversible masking
 
 ```ts
