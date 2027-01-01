@@ -3,7 +3,7 @@
 Mask text before calling a model or creating embeddings. Requires Python 3.10+ and LangChain Core 1.x. Install the [PyPI package](https://pypi.org/project/betterprivacy-langchain/).
 
 ```sh
-python -m pip install betterprivacy-langchain==0.1.0
+python -m pip install betterprivacy-langchain==0.2.0
 ```
 
 For development, install from GitHub with Git available. Pin a reviewed commit in place of main for repeatable builds.
@@ -54,6 +54,18 @@ assert reply == "Email demo@example.org"
 ```
 
 Use a plain chat model without tools. The SDK creates temporary placeholders and restores matching placeholders locally once within five minutes. The mapping closes even on failure. Only display the restored reply to an authorized caller. This adapter buffers the response, rejects tool calls and does not handle chat history or multimodal input.
+
+## Let an agent check skills, web pages and breaches
+
+```python
+from betterprivacy_chain import check_tools
+
+tools = check_tools(bp)  # check_skill, check_trackers, search_breaches
+verdict = tools[0].invoke({"input": "npx -y some-package"})
+print(verdict["level"], verdict["score"], [f["title"] for f in verdict["findings"]])
+```
+
+Pass the list to `model.bind_tools(tools)` or to your agent. The tools need the hosted API and a project key; a local Tarnkappe does not have them. Each call makes one request and counts once against the project quota. A skill check can take over a minute. The result holds the level, the score, the summary and each finding's severity, category and title. Text quoted from the checked skill or page is left out: it can hold instructions written for a model. A clean level means no known trick was found, not that the content is safe. The breach list names organisations only and cannot tell whether a particular person is affected. Request errors and malformed results raise exceptions.
 
 ## Privacy and testing
 

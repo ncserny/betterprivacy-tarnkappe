@@ -4,12 +4,12 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "betterprivacy-llamaindex"
-version = "0.1.0"
+version = "0.2.0"
 description = "Redact personal data before LlamaIndex ingestion and embedding"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 readme = "README.md"
-dependencies = ["betterprivacy-sdk>=0.2.1,<1", "llama-index-core>=0.14.26,<0.15"]
+dependencies = ["betterprivacy-sdk>=0.3.0,<1", "llama-index-core>=0.14.26,<0.15"]
 
 [project.urls]
 Repository = "https://github.com/ncserny/betterprivacy-tarnkappe"
