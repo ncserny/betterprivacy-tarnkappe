@@ -14,6 +14,22 @@ pub fn schema(op: &str) -> Value {
     }
     json!({"type":"object","properties":props,"required":[key],"additionalProperties":false})
 }
+/// Entity types the detector reports. New types may be added in any release.
+pub const TYPES: [&str; 13] = [
+    "PERSON",
+    "ORG",
+    "LOCATION",
+    "STREET",
+    "ZIP",
+    "EMAIL",
+    "PHONE",
+    "IBAN",
+    "CREDIT_CARD",
+    "IP_ADDRESS",
+    "NATIONAL_ID",
+    "TAX_ID",
+    "VEHICLE_ID",
+];
 pub const OPS: [(&str, &str, &str); 5] = [
     (
         "detect",
@@ -50,7 +66,7 @@ pub fn openapi() -> Value {
             _ => "text",
         };
         let result = if op == "detect" {
-            json!({"type":"object","required":["entities","has_pii"],"properties":{"has_pii":{"type":"boolean"},"entities":{"type":"array","items":{"type":"object","required":["type","start","end"],"properties":{"type":{"type":"string"},"start":{"type":"integer"},"end":{"type":"integer"}}}}}})
+            json!({"type":"object","required":["entities","has_pii"],"properties":{"has_pii":{"type":"boolean"},"entities":{"type":"array","items":{"type":"object","required":["type","start","end"],"properties":{"type":{"type":"string","examples":TYPES,"description":"Entity type. NATIONAL_ID covers national identity and social insurance numbers, TAX_ID tax and VAT numbers, VEHICLE_ID vehicle identification numbers, IP_ADDRESS IPv4 and IPv6. New types may be added, so accept unknown values."},"start":{"type":"integer"},"end":{"type":"integer"}}}}}})
         } else {
             json!({"type":"object","required":[key,"count"],"properties":{(key):schema(op)["properties"][key],"count":{"type":"integer","minimum":0}}})
         };

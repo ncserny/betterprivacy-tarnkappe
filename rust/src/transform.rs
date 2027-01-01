@@ -76,6 +76,8 @@ impl Request {
             "email" | "email_address" => Some("EMAIL"),
             "phone" | "phone_number" | "mobile" => Some("PHONE"),
             "iban" => Some("IBAN"),
+            "tax_id" | "vat_id" | "vat_number" => Some("TAX_ID"),
+            "vin" => Some("VEHICLE_ID"),
             "postal_code" | "postcode" | "zip" | "zip_code" => Some("ZIP"),
             "address" | "street" | "street_address" => Some("STREET"),
             _ => None,

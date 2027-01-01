@@ -4,6 +4,8 @@ use regex::Regex;
 pub struct Rules {
     patterns: Vec<(&'static str, Regex)>,
     belgian_cue: Regex,
+    austrian_cue: Regex,
+    tax_cue: Regex,
     zip: Regex,
     company: Regex,
     possible_zip: Regex,
@@ -72,6 +74,71 @@ fn national(region: &str, s: &str) -> bool {
         _ => false,
     }
 }
+// ISO 7064 MOD 11,10 check digit: German tax ID and VAT number.
+fn mod11_10(s: &str) -> u32 {
+    let p = digits(s).fold(10, |p, d| {
+        let sum = (d + p) % 10;
+        (if sum == 0 { 10 } else { sum }) * 2 % 11
+    });
+    (11 - p) % 10
+}
+fn date(day: &str, month: &str) -> bool {
+    ("01"..="31").contains(&day) && ("01"..="12").contains(&month)
+}
+// German pension insurance number: area, birth date, initial, serial, check digit.
+fn german_insurance(s: &str) -> bool {
+    let s = s.replace(' ', "");
+    if !date(&s[2..4], &s[4..6]) {
+        return false;
+    }
+    let body = format!("{}{:02}{}", &s[..8], s.as_bytes()[8] - b'A' + 1, &s[9..11]);
+    let sum: u32 = digits(&body)
+        .zip([2, 1, 2, 5, 7, 1, 2, 1, 2, 1, 2, 1])
+        .map(|(d, w)| d * w / 10 + d * w % 10)
+        .sum();
+    sum % 10 == (s.as_bytes()[11] - b'0') as u32
+}
+// Austrian social insurance number: serial, check digit, birth date.
+fn austrian_insurance(s: &str) -> bool {
+    let d: Vec<u32> = digits(s).collect();
+    let compact: String = s.chars().filter(char::is_ascii_digit).collect();
+    d.len() == 10
+        && date(&compact[4..6], &compact[6..8])
+        && d[..3]
+            .iter()
+            .chain(&d[4..])
+            .zip([3, 7, 9, 5, 8, 4, 2, 1, 6])
+            .map(|(d, w)| d * w)
+            .sum::<u32>()
+            % 11
+            == d[3]
+}
+// German tax ID: one digit of the first ten occurs twice or three times, the others at most once.
+fn german_tax(s: &str) -> bool {
+    let d: String = s.chars().filter(char::is_ascii_digit).collect();
+    let mut counts = [0; 10];
+    for x in digits(&d[..10]) {
+        counts[x as usize] += 1;
+    }
+    d.len() == 11
+        && counts.iter().filter(|c| **c > 1).count() == 1
+        && counts.iter().all(|c| *c <= 3)
+        && mod11_10(&d[..10]) == digits(&d[10..]).next().unwrap()
+}
+fn vat(s: &str) -> bool {
+    let s = s.replace(' ', "");
+    if let Some(n) = s.strip_prefix("DE") {
+        return !n.starts_with('0') && mod11_10(&n[..8]) == digits(&n[8..]).next().unwrap();
+    }
+    let d: Vec<u32> = digits(&s).collect(); // Austria: ATU and eight digits
+    let odd: u32 = d[..7].iter().step_by(2).sum();
+    let even: u32 = d[1..6].iter().step_by(2).map(|x| x / 5 + x * 2 % 10).sum();
+    (10 - (odd + even + 4) % 10) % 10 == d[7]
+}
+fn vin(s: &str) -> bool {
+    s[..3].contains(|c: char| c.is_ascii_uppercase())
+        && s.chars().filter(char::is_ascii_alphabetic).count() >= 2
+}
 impl Rules {
     pub fn new() -> Result<Self> {
         let patterns = [
@@ -82,6 +149,12 @@ impl Rules {
             ("FR",r"\b[12][ .]?[0-9]{2}[ .]?(?:0[1-9]|1[0-2]|[2-9][0-9])[ .]?(?:[0-9]{2}|2[AB])[ .]?[0-9]{3}[ .]?[0-9]{3}[ .]?[0-9]{2}\b"),
             ("BE",r"\b(?:[0-9]{6}|[0-9]{2}\.[0-9]{2}\.[0-9]{2})[- .]?[0-9]{3}\.?[0-9]{2}\b"),
             ("CH",r"\b756\.?[0-9]{4}\.?[0-9]{4}\.?[0-9]{2}\b"),
+            ("DE",r"\b[0-9]{2} ?[0-9]{6} ?[A-Z] ?[0-9]{2} ?[0-9]\b"),
+            ("AT",r"\b[1-9][0-9]{3}[ /-]?[0-9]{6}\b"),
+            ("TAX_DE",r"\b[1-9][0-9](?: ?[0-9]{3}){3}\b"),
+            ("VAT",r"\b(?:DE ?[0-9]{3} ?[0-9]{3} ?[0-9]{3}|ATU ?[0-9]{8})\b"),
+            ("VIN",r"\b[A-HJ-NPR-Z0-9]{13}[0-9]{4}\b"),
+            ("IPV6",r"(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}"),
             ("CREDIT_CARD",r"\b[1-9](?:[ -]?[0-9]){12,18}\b"),
             ("ZIP",r"\b(?:[A-Z]{1,2}[0-9][A-Z0-9]?\s?[0-9][A-Z]{2}|[A-Z][0-9][A-Z]\s?[0-9][A-Z][0-9]|(?:D|DE|A|AT|CH|F|FR|B|BE|E|ES|NL|PL|DK|L)-[0-9]{4,5}|[0-9]{5}-[0-9]{4})\b"),
             ("PHONE",r"(?:\([0-9]{2,5}\) ?[0-9]{3,4}|\b[0-9]{3}[-.][0-9]{3})[-. ][0-9]{4}\b"),
@@ -104,6 +177,12 @@ impl Rules {
             )?,
             belgian_cue: Regex::new(
                 r"(?i)(?:registre national|n[°o]\s*national|NISS|INSZ|rijksregister|num[ée]ro national)\D{0,12}$",
+            )?,
+            austrian_cue: Regex::new(
+                r"(?i)(?:SVNR|SV-?Nr|sozialversicherungs\w*|versicherungsnummer|VSNR)\D{0,15}$",
+            )?,
+            tax_cue: Regex::new(
+                r"(?i)(?:steuer\W?id|identifikationsnummer|idnr|id-nr|\bTIN\b|tax\W?id)\D{0,15}$",
             )?,
         })
     }
@@ -199,6 +278,13 @@ impl Rules {
                 let start = m.start();
                 let mut end = m.end();
                 let prefix = &text[..start];
+                let suffix = &text[end..];
+                let near = &prefix[prefix.ceil_char_boundary(prefix.len().saturating_sub(40))..];
+                let plain = s.bytes().all(|b| b.is_ascii_digit());
+                // The number continues: "+43 1237 010180", "1237 010180.55"
+                let numeric_edge = prefix.ends_with(['+', '.'])
+                    || (suffix.starts_with('.')
+                        && suffix[1..].starts_with(|c: char| c.is_ascii_digit()));
                 let kind = match kind {
                     "IBAN" if !iban(s) => {
                         // A greedy match may absorb the next short word. Only trim at spaces.
@@ -225,6 +311,57 @@ impl Rules {
                         } else {
                             continue;
                         }
+                    }
+                    "DE" => {
+                        if german_insurance(s) {
+                            "NATIONAL_ID"
+                        } else {
+                            continue;
+                        }
+                    }
+                    "AT" => {
+                        if austrian_insurance(s)
+                            && !numeric_edge
+                            && (!plain || self.austrian_cue.is_match(near))
+                        {
+                            "NATIONAL_ID"
+                        } else {
+                            continue;
+                        }
+                    }
+                    "TAX_DE" => {
+                        if german_tax(s) && !numeric_edge && (!plain || self.tax_cue.is_match(near))
+                        {
+                            "TAX_ID"
+                        } else {
+                            continue;
+                        }
+                    }
+                    "VAT" | "VIN" if prefix.ends_with('-') || suffix.starts_with('-') => continue,
+                    "VAT" => {
+                        if vat(s) {
+                            "TAX_ID"
+                        } else {
+                            continue;
+                        }
+                    }
+                    "VIN" => {
+                        if vin(s) {
+                            "VEHICLE_ID"
+                        } else {
+                            continue;
+                        }
+                    }
+                    "IPV6" => {
+                        let word = |c: char| c.is_alphanumeric() || c == '_' || c == ':';
+                        if prefix.ends_with(|c: char| word(c) || c == '.')
+                            || suffix.starts_with(word)
+                            || !s.contains(|c: char| c.is_ascii_digit())
+                            || s.parse::<std::net::Ipv6Addr>().is_err()
+                        {
+                            continue;
+                        }
+                        "IP_ADDRESS"
                     }
                     "CREDIT_CARD" if !card(s) || prefix.ends_with('.') => continue,
                     "PHONE" | "CREDIT_CARD"
@@ -274,6 +411,18 @@ mod tests {
             ("NATIONAL_ID", "1 84 12 76 451 089 46"),
             ("NATIONAL_ID", "85.07.30-033.28"),
             ("NATIONAL_ID", "756.1234.5678.97"),
+            ("NATIONAL_ID", "15070649C103"),
+            ("NATIONAL_ID", "15 070649 C 103"),
+            ("NATIONAL_ID", "1237 010180"),
+            ("TAX_ID", "86 095 742 719"),
+            ("TAX_ID", "DE136695976"),
+            ("TAX_ID", "DE 136 695 976"),
+            ("TAX_ID", "ATU13585627"),
+            ("VEHICLE_ID", "WVWZZZ1JZ3W386752"),
+            ("VEHICLE_ID", "1HGCM82633A004352"),
+            ("IP_ADDRESS", "2001:0db8:85a3:0000:0000:8a2e:0370:7334"),
+            ("IP_ADDRESS", "2001:db8::8a2e:370:7334"),
+            ("IP_ADDRESS", "fe80::1"),
             ("IBAN", "DE89 3704 0044 0532 0130 00"),
             ("IBAN", "GB82 WEST 1234 5698 7654 32"),
             ("CREDIT_CARD", "4111 1111 1111 1111"),
@@ -304,5 +453,27 @@ mod tests {
         assert_eq!(r.find("Lumière Éditions SARL")[0].kind, "ORG");
         assert_eq!(r.find("DE89370400440532013000 for")[0].end, 22);
         assert_eq!(r.find("NISS: 85073003328")[0].kind, "NATIONAL_ID");
+        assert_eq!(r.find("SVNR: 1237010180")[0].kind, "NATIONAL_ID");
+        assert_eq!(r.find("Steuer-ID: 65929970489.")[0].kind, "TAX_ID");
+        let new = ["NATIONAL_ID", "TAX_ID", "VEHICLE_ID", "IP_ADDRESS"];
+        for s in [
+            "15070649C104",
+            "15071349C103",
+            "1238 010180",
+            "Bestellung 1237010180 wurde versandt",
+            "Bestellung 65929970489 wurde versandt",
+            "Steuer-ID: 65929970488",
+            "Steuer-ID: 11223344556",
+            "DE136695977",
+            "ATU13585628",
+            "12345678901234567",
+            "WVWZZZ1JZ3W38675X",
+            "WVWZZZ1JO3W386752",
+            "Treffen um 12:30:45 Uhr",
+            "MAC 00:1A:2B:3C:4D:5E",
+            "std::vector and dead::beef",
+        ] {
+            assert!(r.find(s).iter().all(|e| !new.contains(&e.kind)), "{s}");
+        }
     }
 }

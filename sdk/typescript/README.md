@@ -52,6 +52,22 @@ const { requests, monthly_requests } = await bp.usage(); // costs no request
   `unreachable`, `not_html`, `rate_limited`, `quota_exceeded`), `error.retryAfter` the
   seconds to wait and `error.limit` the limit a 429 reached.
 
+## Entity types
+
+`detect` returns one of these in `type`, and masked text uses them as labels (`[EMAIL]`, `[TAX_ID_1]`):
+
+| Type | What it covers |
+| --- | --- |
+| `PERSON`, `ORG`, `LOCATION`, `STREET`, `ZIP` | names, companies, places and addresses |
+| `EMAIL`, `PHONE` | contact details |
+| `IBAN`, `CREDIT_CARD` | bank account and card numbers, checksum verified |
+| `IP_ADDRESS` | IPv4 and IPv6 addresses |
+| `NATIONAL_ID` | identity and social insurance numbers: Spain, France, Belgium, Switzerland, Germany, Austria |
+| `TAX_ID` | German tax ID, German and Austrian VAT numbers |
+| `VEHICLE_ID` | vehicle identification numbers (VIN) |
+
+New types may be added, so handle values you do not know. The `EntityType` type holds the current list.
+
 ## Reversible masking
 
 ```ts

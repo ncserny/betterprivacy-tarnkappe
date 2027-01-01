@@ -10,6 +10,9 @@ from .reversible import ProtectedText, protect as _protect
 
 Mode = Literal["redact", "pseudonymize"]
 Document = dict[str, Any] | list[Any]
+# Types the detector reports today. New ones may be added, so treat Entity["type"] as an open set.
+ENTITY_TYPES = ("PERSON", "ORG", "LOCATION", "STREET", "ZIP", "EMAIL", "PHONE",
+                "IBAN", "CREDIT_CARD", "IP_ADDRESS", "NATIONAL_ID", "TAX_ID", "VEHICLE_ID")
 
 
 class Entity(TypedDict):
