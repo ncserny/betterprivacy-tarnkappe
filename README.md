@@ -20,8 +20,9 @@ data in a text so it can be flagged or hidden.
 - **Local processing:** the Python library and Rust binary can process text on your machine without a hosted API key.
 - **Open:** code, weights, training script and benchmark are all in this repository.
 
-> **Status: v0.8.3.** Same tagger as v0.8.2, with new pattern rules: German and Austrian social insurance numbers, German tax IDs,
-> German and Austrian VAT numbers, vehicle identification numbers and IPv6 addresses.
+> **Status: v0.8.4.** Same tagger as v0.8.2, with new pattern rules: birth dates, identity card and passport numbers, licence plates,
+> customer numbers and credentials (passwords, API keys, tokens), after the German and Austrian identifiers, VAT numbers, vehicle
+> identification numbers and IPv6 addresses of v0.8.3.
 > v0.8 adds French and Spanish (v0.8.0) and cuts memory to 200 MB (v0.8.1). v0.8.2 retrains the tagger:
 > English organisations and German are now better than in v0.7 (Presidio organisations 98.5%, German news F1 +0.05). Meets its [release bar](#release-bar) on 60 real French and Spanish
 > pages and on the English/German challenge set; weaker on informal text. Read [Limits](#limits) before relying on it.
@@ -109,9 +110,13 @@ The performance figures and detection rules below describe the Python reference 
 | `IBAN` | pattern + mod-97 checksum | DE89 3704 0044 0532 0130 00 |
 | `CREDIT_CARD` | pattern + Luhn checksum | 4111 1111 1111 1111 |
 | `IP_ADDRESS` | pattern (IPv4, IPv6) | 192.168.0.12, 2001:db8::8a2e:370:7334 |
-| `NATIONAL_ID` | pattern + check digit or letter: Spanish DNI/NIE, French NIR, Belgian national register number, Swiss AHV, German pension insurance number, Austrian social insurance number | 12345678Z, 756.1234.5678.97, 15 070649 C 103 |
-| `TAX_ID` | pattern + check digit: German tax ID (Steuer-ID), German and Austrian VAT numbers | 86 095 742 719, DE136695976 |
+| `NATIONAL_ID` | pattern + check digit or letter: Spanish DNI/NIE, French NIR, Belgian national register number, Swiss AHV, German pension insurance number, Austrian social insurance number, German identity card and passport number; any document number after "Reisepass", "passport", "Führerschein" | 12345678Z, 756.1234.5678.97, 15 070649 C 103 |
+| `TAX_ID` | pattern + check digit: German tax ID (Steuer-ID), German, Austrian, French and Swiss VAT numbers; German tax number after "Steuernummer" | 86 095 742 719, DE136695976, CHE-116.281.710 |
 | `VEHICLE_ID` | pattern: vehicle identification number (17 characters, no I, O or Q, ends in four digits) | WVWZZZ1JZ3W386752 |
+| `DATE_OF_BIRTH` | a date right after a birth keyword ("geb.", "born", "née le", "fecha de nacimiento", "*") | geb. 12.03.1985 |
+| `LICENSE_PLATE` | pattern: German "B-MW 507" and French "AB-123-CD"; other formats after "Kennzeichen", "registration", "matrícula" | B-MW 507 |
+| `CUSTOMER_ID` | a number right after "Kundennummer", "customer number", "Vertragsnummer", "numéro client" and similar | Kundennummer: 4711-2234 |
+| `CREDENTIAL` | a value after "Passwort", "password", "PIN", "Benutzername"; API keys, tokens and private keys by shape | Passwort: Sommer2024! |
 
 Since v0.8 the tagger and the rules also cover French and Spanish (France, French-speaking Switzerland, Belgium,
 Spain): phone formats, postcodes, legal forms (SARL, Sàrl, SRL, ASBL, S.L. …), titles, surname-first names and company

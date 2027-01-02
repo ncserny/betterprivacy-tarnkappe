@@ -61,9 +61,13 @@ usage = bp.usage()  # costs no request
 | `EMAIL`, `PHONE` | contact details |
 | `IBAN`, `CREDIT_CARD` | bank account and card numbers, checksum verified |
 | `IP_ADDRESS` | IPv4 and IPv6 addresses |
-| `NATIONAL_ID` | identity and social insurance numbers: Spain, France, Belgium, Switzerland, Germany, Austria |
-| `TAX_ID` | German tax ID, German and Austrian VAT numbers |
+| `NATIONAL_ID` | identity and social insurance numbers: Spain, France, Belgium, Switzerland, Germany, Austria; German identity card and passport numbers; passport and driving licence numbers after their keyword |
+| `TAX_ID` | German tax ID and tax number; German, Austrian, French and Swiss VAT numbers |
 | `VEHICLE_ID` | vehicle identification numbers (VIN) |
+| `DATE_OF_BIRTH` | a date next to "born", "geb.", "date de naissance", "fecha de nacimiento" and similar |
+| `LICENSE_PLATE` | German and French licence plates; other formats after "Kennzeichen", "registration", "matrícula" |
+| `CUSTOMER_ID` | customer, contract, member, policy, staff and patient numbers after their keyword |
+| `CREDENTIAL` | passwords, PINs and user names after their keyword; API keys, tokens and private keys by shape |
 
 New types may be added, so handle values you do not know. `betterprivacy.ENTITY_TYPES` holds the current list.
 

@@ -15,7 +15,7 @@ pub fn schema(op: &str) -> Value {
     json!({"type":"object","properties":props,"required":[key],"additionalProperties":false})
 }
 /// Entity types the detector reports. New types may be added in any release.
-pub const TYPES: [&str; 13] = [
+pub const TYPES: [&str; 17] = [
     "PERSON",
     "ORG",
     "LOCATION",
@@ -29,6 +29,10 @@ pub const TYPES: [&str; 13] = [
     "NATIONAL_ID",
     "TAX_ID",
     "VEHICLE_ID",
+    "DATE_OF_BIRTH",
+    "LICENSE_PLATE",
+    "CUSTOMER_ID",
+    "CREDENTIAL",
 ];
 pub const OPS: [(&str, &str, &str); 5] = [
     (

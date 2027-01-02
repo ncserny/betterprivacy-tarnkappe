@@ -8,6 +8,8 @@ pub struct Rules {
     label: Regex,
     austrian_cue: Regex,
     tax_cue: Regex,
+    cued: Vec<(&'static str, Regex)>,
+    plate_year: Regex,
     zip: Regex,
     company: Regex,
     possible_zip: Regex,
@@ -137,6 +139,110 @@ fn vat(s: &str) -> bool {
     let even: u32 = d[1..6].iter().step_by(2).map(|x| x / 5 + x * 2 % 10).sum();
     (10 - (odd + even + 4) % 10) % 10 == d[7]
 }
+// French VAT key and Swiss company number (mod 11).
+fn vat2(s: &str) -> bool {
+    let d: Vec<u64> = digits(s).map(u64::from).collect();
+    if s.starts_with("FR") {
+        let siren = d[2..].iter().fold(0, |n, x| n * 10 + x);
+        return (12 + 3 * (siren % 97)) % 97 == d[0] * 10 + d[1];
+    }
+    let sum: u64 = d
+        .iter()
+        .zip([5, 4, 3, 2, 7, 6, 5, 4])
+        .map(|(x, w)| x * w)
+        .sum();
+    let r = 11 - sum % 11;
+    (if r == 11 { 0 } else { r }) == d[8]
+}
+// German identity card and passport number: weights 7, 3, 1 over nine characters.
+fn id_card(s: &str) -> bool {
+    let b = s.as_bytes();
+    let value = |c: u8| (if c.is_ascii_digit() { c - b'0' } else { c - 55 }) as u32;
+    let sum: u32 = b[..9]
+        .iter()
+        .zip([7, 3, 1].iter().cycle())
+        .map(|(c, w)| value(*c) * w)
+        .sum();
+    sum % 10 == (b[9] - b'0') as u32 && b.iter().filter(|c| c.is_ascii_digit()).count() >= 3
+}
+// A field label, a legal abbreviation or a function word on its own is not a name.
+const NOT_A_NAME: &str = " tva cif nif nie siren siret cnae naf rcs rpm rpr btw vat ust ustid uid hrb hra rgpd gdpr dsgvo lopd lopdgdd iso pme sme smes kmu null n/a iban bic swift tel fax email e-mail www http https pdf faq agb cgv cgu de la le el los las du des del su un une the der die das und and et ";
+const NOT_A_DISTRICT: [&str; 18] = [
+    "DIN", "ISO", "EN", "IEC", "VDE", "USB", "TÜV", "DVD", "LED", "CD", "PC", "TV", "IT", "ICE",
+    "IC", "RE", "RB", "A",
+];
+const NOT_A_SECRET: [&str; 38] = [
+    "vergessen",
+    "vergessen?",
+    "forgot",
+    "forgotten",
+    "forgotten?",
+    "reset",
+    "ändern",
+    "change",
+    "changed",
+    "required",
+    "erforderlich",
+    "falsch",
+    "wrong",
+    "incorrect",
+    "invalid",
+    "ungültig",
+    "null",
+    "none",
+    "true",
+    "false",
+    "oublié",
+    "olvidada",
+    "expired",
+    "abgelaufen",
+    "hidden",
+    "redacted",
+    "your",
+    "ihr",
+    "dein",
+    "not",
+    "nicht",
+    "the",
+    "das",
+    "ein",
+    "a",
+    "and",
+    "und",
+    "oder",
+];
+// Is the value after "password", "PIN", "token", "username" a secret? sep: written with ":" or "=".
+fn credential(key: &str, sep: bool, v: &str) -> bool {
+    let lower = v.to_lowercase();
+    if v.chars().count() < 3
+        || NOT_A_SECRET.contains(&lower.as_str())
+        || lower == "or"
+        || !v.contains(|c: char| c.is_alphanumeric() || c == '_')
+        || v.chars().all(|c| matches!(c, 'x' | 'X' | '*' | '•' | '.'))
+        || v.contains("://")
+    {
+        return false;
+    }
+    let mut chars = v.chars();
+    let first = chars.next().unwrap();
+    let rest_lower = chars.all(char::is_lowercase);
+    let plain = v.chars().all(char::is_alphabetic) && rest_lower;
+    let key = key.to_lowercase();
+    match key.as_str() {
+        "pin" | "puk" | "tan" => {
+            (4..=8).contains(&v.len()) && v.bytes().all(|b| b.is_ascii_digit())
+        }
+        "secret" | "token" | "zugangscode" | "access code" => {
+            sep && v.chars().count() >= 8 && v.contains(|c: char| c.is_ascii_digit())
+        }
+        k if k.contains("key") || k.contains("client") => {
+            sep && v.chars().count() >= 8 && v.contains(|c: char| c.is_ascii_digit())
+        }
+        "benutzername" | "username" | "userid" | "user id" | "login" | "identifiant"
+        | "usuario" => sep && !first.is_uppercase(),
+        _ => v.chars().count() >= 4 && (sep || !plain),
+    }
+}
 fn vin(s: &str) -> bool {
     s[..3].contains(|c: char| c.is_ascii_uppercase())
         && s.chars().filter(char::is_ascii_alphabetic).count() >= 2
@@ -156,6 +262,11 @@ impl Rules {
             ("TAX_DE",r"\b[1-9][0-9](?: ?[0-9]{3}){3}\b"),
             ("VAT",r"\b(?:DE ?[0-9]{3} ?[0-9]{3} ?[0-9]{3}|ATU ?[0-9]{8})\b"),
             ("VIN",r"\b[A-HJ-NPR-Z0-9]{13}[0-9]{4}\b"),
+            ("VAT2",r"\b(?:FR ?[0-9]{2} ?[0-9]{3} ?[0-9]{3} ?[0-9]{3}|CHE-?[0-9]{3}\.?[0-9]{3}\.?[0-9]{3})\b"),
+            ("ID_CARD",r"\b[CFGHJKLMNPRTVWXYZ][CFGHJKLMNPRTVWXYZ0-9]{8}[0-9]\b"),
+            ("PLATE_DE",r"\b[A-ZÄÖÜ]{1,3}-[A-Z]{1,2} [0-9]{2,4}[EH]?\b"),
+            ("PLATE_FR",r"\b[A-HJ-NP-TV-Z]{2}-[0-9]{3}-[A-HJ-NP-TV-Z]{2}\b"),
+            ("SECRET",r"-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----[\x00-\x7f]{0,8000}?-----END [A-Z ]{0,20}PRIVATE KEY-----|\b(?:sk-[A-Za-z0-9_-]{20,}|[spr]k_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,}|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})"),
             ("IPV6",r"(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}"),
             ("CREDIT_CARD",r"\b[1-9](?:[ -]?[0-9]){12,18}\b"),
             ("ZIP",r"\b(?:[A-Z]{1,2}[0-9][A-Z0-9]?\s?[0-9][A-Z]{2}|[A-Z][0-9][A-Z]\s?[0-9][A-Z][0-9]|(?:D|DE|A|AT|CH|F|FR|B|BE|E|ES|NL|PL|DK|L)-[0-9]{4,5}|[0-9]{5}-[0-9]{4})\b"),
@@ -164,8 +275,22 @@ impl Rules {
             ("PHONE",r"(?:\+|\b00)[0-9](?:[ ()/.-]?[0-9]){7,14}\b"),
             ("PHONE",r"\b(?:0[1-9](?:[ .][0-9]{2}){4}|[6789][0-9]{2} [0-9]{3} [0-9]{3}|0[0-9]{1,4}[/ -][0-9]{3,8}(?:[ .-][0-9]{2}){0,2})\b")
         ].into_iter().map(|(k,r)|Ok((k,Regex::new(r)?))).collect::<Result<_>>()?;
+        // Rules that need a keyword in front; the last capture group is the value.
+        let cued = [
+                ("TAX_ID", r#"(?i)\b(?:steuernummer|steuer-nr|st\.?-?nr)\b\.?[\s:]{0,3}([0-9]{2,3} ?/ ?[0-9]{3,4} ?/ ?[0-9]{4,5}|[0-9]{10,13})\b"#),
+                ("DATE_OF_BIRTH", r#"(?i)(?:\bgeb\.|\bgeboren(?:\s+am)?|\bgeburtsdatum|\bgeburtstag|\*|\bdate of birth|\bbirth ?date|\bd\.?o\.?b\b\.?|\bborn(?:\s+on)?|\bbirthday|\bn[ée]e?\s+le|\bdate de naissance|\bfecha de nacimiento|\bnacid[oa](?:\s+el)?)[\s:]{0,3}(?:(?:am|on|le|el|ist|is|est|es)\s+)?((?:[0-9]{1,2}[./-][0-9]{1,2}[./-](?:19|20)?[0-9]{2}|(?:19|20)[0-9]{2}-[0-9]{1,2}-[0-9]{1,2}|[0-9]{1,2}(?:\.|er|st|nd|rd|th)?\s+(?:de\s+)?(?:jan(?:uar|uary|vier)?|feb(?:ruar|ruary)?|f[ée]v(?:rier)?|m[äa]r(?:z|ch|s)?|apr(?:il)?|avr(?:il)?|ma[iy]|mayo|jun[ie]?|juin|jul[iy]?|juil(?:let)?|aug(?:ust)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|de[zc](?:ember)?|d[ée]c(?:embre)?|enero|febrero|marzo|abril|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\.?,?\s+(?:de\s+)?(?:19|20)[0-9]{2}|(?:jan(?:uar|uary|vier)?|feb(?:ruar|ruary)?|f[ée]v(?:rier)?|m[äa]r(?:z|ch|s)?|apr(?:il)?|avr(?:il)?|ma[iy]|mayo|jun[ie]?|juin|jul[iy]?|juil(?:let)?|aug(?:ust)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|nov(?:ember|embre)?|de[zc](?:ember)?|d[ée]c(?:embre)?|enero|febrero|marzo|abril|junio|julio|agosto|septiembre|setiembre|octubre|noviembre|diciembre)\.?\s+[0-9]{1,2}(?:st|nd|rd|th)?,?\s+(?:19|20)[0-9]{2}))\b"#),
+                ("NATIONAL_ID", r#"(?i)\b(?:(?:personal)?ausweis(?:nummer|-?nr)?|reisepass(?:nummer|-?nr)?|pass-?(?:nr|nummer)|passport|id card|identity card|dokumentennummer|carte d'identit[ée]|passeport|pasaporte|f[üu]hrerschein(?:nummer|-?nr)?|driving licen[cs]e|driver'?s licen[cs]e|permis de conduire)\b\.?[\s:]{0,3}(?:(?:n[ro°º]|nummer|number|no|num[ée]ro|n[úu]mero)\b\.?[\s:]{0,3}|#\s?)?([A-Za-z0-9]{6,12})\b"#),
+                ("LICENSE_PLATE", r#"(?i:\b(?:kennzeichen|nummernschild|kfz|license plate|licence plate|number plate|plate number|registration|immatriculation|immatricul[ée]e?|plaque|matr[íi]cula)\b\.?[\s:]{0,3}(?:(?:n[ro°º]|nummer|number|no|lautet|ist|is)\b\.?[\s:]{0,3})?)([A-ZÄÖÜ]{1,3}[- ][A-Z]{1,2}[ -]?[0-9]{1,4}[EH]?|[A-Z]{1,2}[- ][0-9]{1,5} ?[A-Z]{1,3}|[A-Z]{2}[- ]?[0-9]{3}[- ]?[A-Z]{2}|[0-9]{4}[ -]?[B-DF-HJ-NPR-TV-Z]{3}|[A-Z]{2}[0-9]{2} ?[A-Z]{3}|[A-Z]{2} ?[0-9]{1,6})\b"#),
+                ("CREDENTIAL", r#"(?i)\b(passwor[dt]|kennwort|passwd|pwd|passphrase|mot de passe|contrase[ñn]a|pin|puk|tan|api[-_ ]?key|client[-_ ]?secret|secret|token|zugangscode|access code|benutzername|username|user ?id|login|identifiant|usuario)\b\s{0,2}(?:([:=])|(?:ist|is|lautet|est|es)\b:?)\s{0,2}[\"'“„«]?([^\s\"'“”„«»]{3,64})"#),
+                ("CUSTOMER_ID", r#"(?i)(?:\b(?:kunden|kd|vertrags|mitglieds|personal|patienten|versicherungsschein|policen|debitoren|mandanten)[-. ]{0,2}(?:nummer|nr|id|no)\b|\b(?:customer|client|account|member|membership|policy|employee|patient|contract) (?:number|no|id)\b|\b(?:customer|client|account|member) ?#|\bnum[ée]ro (?:de )?(?:client|contrat|adh[ée]rent|dossier)\b|\bn[°º] ?(?:de )?(?:client|contrat|adh[ée]rent)\b|\bn[úu]mero de (?:cliente|contrato|socio|p[óo]liza)\b|\bn[ºo°]\.? de (?:cliente|contrato|socio|p[óo]liza)\b)\.?[\s:#]{0,3}(?:(?:lautet|ist|is|est|es)\s+)?([A-Za-z0-9][A-Za-z0-9/-]{2,23})\b"#),
+        ]
+        .into_iter()
+        .map(|(k, r)| Ok((k, Regex::new(r)?)))
+        .collect::<Result<_>>()?;
         Ok(Self {
             patterns,
+            cued,
+            plate_year: Regex::new(r" (?:19|20)[0-9]{2}$")?,
             zip: Regex::new(
                 r"(?i)\b(?:plz|postleitzahl|zip(?: code)?|postcode|code postal|código postal|c\.p\.)[ :\t]*([0-9]{4,5})\b",
             )?,
@@ -207,7 +332,10 @@ impl Rules {
     }
     // The label of an identifier is not a name: "Steuer" in "Steuer-ID", "SV" in "SV-Nr", or "IdNr" itself.
     pub fn identifier_label(&self, text: &str, e: &Entity) -> bool {
-        self.label_after.is_match(&text[e.end..]) || self.label.is_match(&text[e.start..e.end])
+        let word = &text[e.start..e.end];
+        self.label_after.is_match(&text[e.end..])
+            || self.label.is_match(word)
+            || (!word.contains(' ') && NOT_A_NAME.contains(&format!(" {} ", word.to_lowercase())))
     }
     pub fn add_postcodes(&self, text: &str, spans: &mut Vec<Entity>) {
         for m in self.possible_zip.find_iter(text) {
@@ -345,7 +473,36 @@ impl Rules {
                             continue;
                         }
                     }
-                    "VAT" | "VIN" if prefix.ends_with('-') || suffix.starts_with('-') => continue,
+                    "VAT" | "VIN" | "VAT2" | "ID_CARD" | "PLATE_DE" | "PLATE_FR"
+                        if prefix.ends_with('-') || suffix.starts_with('-') =>
+                    {
+                        continue;
+                    }
+                    "VAT2" => {
+                        if vat2(s) && !numeric_edge {
+                            "TAX_ID"
+                        } else {
+                            continue;
+                        }
+                    }
+                    "ID_CARD" => {
+                        if id_card(s) {
+                            "NATIONAL_ID"
+                        } else {
+                            continue;
+                        }
+                    }
+                    "PLATE_DE" => {
+                        // "DIN-EN 1090", "MPI-MF 1965": a standard, or four digits that read as a year
+                        if NOT_A_DISTRICT.contains(&s.split('-').next().unwrap())
+                            || self.plate_year.is_match(s)
+                        {
+                            continue;
+                        }
+                        "LICENSE_PLATE"
+                    }
+                    "PLATE_FR" => "LICENSE_PLATE",
+                    "SECRET" => "CREDENTIAL",
                     "VAT" => {
                         if vat(s) {
                             "TAX_ID"
@@ -382,6 +539,58 @@ impl Rules {
                 out.push(Entity { kind, start, end });
             }
         }
+        for &(kind, ref pattern) in &self.cued {
+            for caps in pattern.captures_iter(text) {
+                let value = caps.get(caps.len() - 1).unwrap();
+                let (start, mut end) = (value.start(), value.end());
+                match kind {
+                    "NATIONAL_ID" if !value.as_str().contains(|c: char| c.is_ascii_digit()) => {
+                        continue;
+                    }
+                    "CREDENTIAL" => {
+                        end = start + value.as_str().trim_end_matches(['.', ',', ';', ')']).len();
+                        // "Identifiant : 12345678Z": a number that is already an ID keeps that type
+                        let known = out.iter().any(|e| {
+                            e.start < end
+                                && start < e.end
+                                && !matches!(e.kind, "PHONE" | "CREDIT_CARD" | "ZIP")
+                        });
+                        if known || !credential(&caps[1], caps.get(2).is_some(), &text[start..end])
+                        {
+                            continue;
+                        }
+                    }
+                    // a number that is already something else keeps that type
+                    "CUSTOMER_ID"
+                        if !value.as_str().contains(|c: char| c.is_ascii_digit())
+                            || out.iter().any(|e| {
+                                e.start < end
+                                    && start < e.end
+                                    && !matches!(e.kind, "PHONE" | "CREDIT_CARD" | "ZIP")
+                            }) =>
+                    {
+                        continue;
+                    }
+                    _ => {}
+                }
+                out.push(Entity { kind, start, end });
+            }
+        }
+        // a full date is not a phone number: "03.04.2020"
+        let taken: Vec<(usize, usize)> = out
+            .iter()
+            .filter(|e| {
+                matches!(
+                    e.kind,
+                    "DATE_OF_BIRTH" | "CUSTOMER_ID" | "CREDENTIAL" | "NATIONAL_ID" | "TAX_ID"
+                )
+            })
+            .map(|e| (e.start, e.end))
+            .collect();
+        out.retain(|e| {
+            !matches!(e.kind, "PHONE" | "CREDIT_CARD" | "ZIP")
+                || !taken.iter().any(|(a, b)| e.start < *b && *a < e.end)
+        });
         out
     }
 }
@@ -428,6 +637,14 @@ mod tests {
             ("TAX_ID", "ATU13585627"),
             ("VEHICLE_ID", "WVWZZZ1JZ3W386752"),
             ("VEHICLE_ID", "1HGCM82633A004352"),
+            ("TAX_ID", "FR 40 303 265 045"),
+            ("TAX_ID", "CHE-116.281.710"),
+            ("NATIONAL_ID", "L01X00T471"),
+            ("LICENSE_PLATE", "B-MW 507"),
+            ("LICENSE_PLATE", "HH-XY 12E"),
+            ("LICENSE_PLATE", "AB-123-CD"),
+            ("CREDENTIAL", "AKIAIOSFODNN7EXAMPLE"),
+            ("CREDENTIAL", "sk-abc123def456ghi789jkl012"),
             ("IP_ADDRESS", "2001:0db8:85a3:0000:0000:8a2e:0370:7334"),
             ("IP_ADDRESS", "2001:db8::8a2e:370:7334"),
             ("IP_ADDRESS", "fe80::1"),
@@ -473,7 +690,60 @@ mod tests {
         assert!(!r.identifier_label("Herr Steuer hat die Steuer-ID", &span(5, 11)));
         assert!(!r.identifier_label("Müller-Noack rief an", &span(0, 7)));
         assert_eq!(r.find("Steuer-ID: 65929970489.")[0].kind, "TAX_ID");
-        let new = ["NATIONAL_ID", "TAX_ID", "VEHICLE_ID", "IP_ADDRESS"];
+        let cued = |text: &str, kind: &str, value: &str| {
+            let at = text.find(value).unwrap();
+            assert!(
+                r.find(text)
+                    .iter()
+                    .any(|e| e.kind == kind && e.start == at && e.end == at + value.len()),
+                "{text}"
+            );
+        };
+        cued(
+            "Max Mustermann, geb. 12.03.1985 in Köln",
+            "DATE_OF_BIRTH",
+            "12.03.1985",
+        );
+        cued("born on March 12, 1985", "DATE_OF_BIRTH", "March 12, 1985");
+        cued("née le 3 mars 1990 à Lyon", "DATE_OF_BIRTH", "3 mars 1990");
+        cued(
+            "Fecha de nacimiento: 12 de marzo de 1985",
+            "DATE_OF_BIRTH",
+            "12 de marzo de 1985",
+        );
+        cued(
+            "Erika Muster (* 25. Februar 1951 in Wien)",
+            "DATE_OF_BIRTH",
+            "25. Februar 1951",
+        );
+        cued("Reisepass Nr. C01X00T478", "NATIONAL_ID", "C01X00T478");
+        cued("passport number 533401372", "NATIONAL_ID", "533401372");
+        cued("Kennzeichen: M AB 1234", "LICENSE_PLATE", "M AB 1234");
+        cued("matrícula 1234 BCD", "LICENSE_PLATE", "1234 BCD");
+        cued("Kundennummer: 4711-2234", "CUSTOMER_ID", "4711-2234");
+        cued("customer number is A-99812", "CUSTOMER_ID", "A-99812");
+        cued("Passwort: Sommer2024!", "CREDENTIAL", "Sommer2024!");
+        cued("password is hunter2", "CREDENTIAL", "hunter2");
+        cued("PIN: 4821", "CREDENTIAL", "4821");
+        cued("Benutzername: mmuster85", "CREDENTIAL", "mmuster85");
+        cued("Steuernummer: 21/815/08150", "TAX_ID", "21/815/08150");
+        let span2 = |start, end| Entity {
+            kind: "ORG",
+            start,
+            end,
+        };
+        assert!(r.identifier_label("TVA : FR", &span2(0, 3)));
+        assert!(!r.identifier_label("Charles de Gaulle", &span2(0, 17)));
+        let new = [
+            "NATIONAL_ID",
+            "TAX_ID",
+            "VEHICLE_ID",
+            "IP_ADDRESS",
+            "DATE_OF_BIRTH",
+            "LICENSE_PLATE",
+            "CUSTOMER_ID",
+            "CREDENTIAL",
+        ];
         for s in [
             "15070649C104",
             "15071349C103",
@@ -490,6 +760,20 @@ mod tests {
             "Treffen um 12:30:45 Uhr",
             "MAC 00:1A:2B:3C:4D:5E",
             "std::vector and dead::beef",
+            "Das Meeting ist am 12.03.2025.",
+            "FR 41 303 265 045",
+            "CHE-116.281.711",
+            "Die Seriennummer L01X00T472 steht hinten",
+            "Reisepass beantragen und abholen",
+            "DIN-EN 1090 gilt weiterhin",
+            "das MPI-MF 1965 eine Kollegialleitung",
+            "Ihre Kundennummer finden Sie oben rechts",
+            "Passwort vergessen?",
+            "Das Passwort ist falsch",
+            "Password: ********",
+            "my pin is broken",
+            "The token is simple",
+            "Login: Max Mustermann",
         ] {
             assert!(r.find(s).iter().all(|e| !new.contains(&e.kind)), "{s}");
         }
