@@ -12,6 +12,10 @@ assert client.redact_json({"email": email, "id": 42})["data"] == {"email": "[EMA
 assert client.batch([email, email], "pseudonymize")["texts"] == ["[EMAIL_1]"] * 2
 assert client.redact("Steuer-ID: 65929970489")["text"] == "Steuer-ID: [TAX_ID]"
 assert client.redact("SVNR: 1237010180")["text"] == "SVNR: [NATIONAL_ID]"
+assert client.redact("geb. 12.03.1985")["text"] == "geb. [DATE_OF_BIRTH]"
+assert client.redact("Kundennummer: 4711-2234")["text"] == "Kundennummer: [CUSTOMER_ID]"
+assert client.redact("Passwort: Sommer2024!")["text"] == "Passwort: [CREDENTIAL]"
+assert client.detect("B-MW 507")["entities"] == [{"type": "LICENSE_PLATE", "start": 0, "end": 8}]
 assert client.detect("WVWZZZ1JZ3W386752")["entities"] == [{"type": "VEHICLE_ID", "start": 0, "end": 17}]
 assert client.detect("fe80::1")["entities"] == [{"type": "IP_ADDRESS", "start": 0, "end": 7}]
 for instance, payload, expected in [(BetterPrivacy(base_url=url), [email], 401), (client, [], 422)]:

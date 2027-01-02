@@ -78,6 +78,14 @@ impl Request {
             "iban" => Some("IBAN"),
             "tax_id" | "vat_id" | "vat_number" => Some("TAX_ID"),
             "vin" => Some("VEHICLE_ID"),
+            "date_of_birth" | "birth_date" | "birthdate" | "dob" | "birthday" => {
+                Some("DATE_OF_BIRTH")
+            }
+            "license_plate" | "licence_plate" | "number_plate" => Some("LICENSE_PLATE"),
+            "customer_id" | "customer_number" | "account_number" | "member_id" => {
+                Some("CUSTOMER_ID")
+            }
+            "password" | "passwd" | "api_key" | "secret" | "token" | "pin" => Some("CREDENTIAL"),
             "postal_code" | "postcode" | "zip" | "zip_code" => Some("ZIP"),
             "address" | "street" | "street_address" => Some("STREET"),
             _ => None,

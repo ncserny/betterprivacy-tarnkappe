@@ -15,7 +15,11 @@ export type EntityType =
   | "IP_ADDRESS"
   | "NATIONAL_ID"
   | "TAX_ID"
-  | "VEHICLE_ID";
+  | "VEHICLE_ID"
+  | "DATE_OF_BIRTH"
+  | "LICENSE_PLATE"
+  | "CUSTOMER_ID"
+  | "CREDENTIAL";
 export interface Entity { type: EntityType | (string & {}); start: number; end: number }
 export interface Options {
   apiKey?: string;

@@ -55,6 +55,115 @@ VAT_RE = re.compile(r"(?<![\w-])(?:DE ?\d{3} ?\d{3} ?\d{3}|ATU ?\d{8})(?![\w-])"
 VIN_RE = re.compile(r"(?<![\w-])[A-HJ-NPR-Z0-9]{13}\d{4}(?![\w-])")
 IPV6_RE = re.compile(r"(?<![\w:.])(?:[0-9A-Fa-f]{0,4}:){2,7}[0-9A-Fa-f]{0,4}(?![\w:])")
 IPV4_RE = re.compile(r"\b(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)\.){3}(?:25[0-5]|2[0-4]\d|1?\d?\d)\b")
+# French VAT number (FR + two check digits + SIREN) and Swiss company number (CHE-123.456.789, mod 11)
+VAT2_RE = re.compile(r"(?<![\w-])(?:FR ?\d{2} ?\d{3} ?\d{3} ?\d{3}|CHE-?\d{3}\.?\d{3}\.?\d{3})(?![\w-]|\.\d)")
+# German tax number (Steuernummer, not the tax ID): no check digit that holds in every state, so only after its keyword
+STEUERNR_RE = re.compile(r"(?i)\b(?:steuernummer|steuer-nr|st\.?-?nr)\b\.?[\s:]{0,3}(\d{2,3} ?/ ?\d{3,4} ?/ ?\d{4,5}|\d{10,13})\b")
+
+# ---- birth dates, identity documents, licence plates, customer numbers, credentials ----
+_MONTH = (r"(?:jan(?:uar|uary|vier)?|feb(?:ruar|ruary)?|f[ée]v(?:rier)?|m[äa]r(?:z|ch|s)?|apr(?:il)?|avr(?:il)?|ma[iy]|mayo|"
+          r"jun[ie]?|juin|jul[iy]?|juil(?:let)?|aug(?:ust)?|ao[uû]t|sep(?:t(?:ember|embre)?)?|o[ck]t(?:ober|obre)?|"
+          r"nov(?:ember|embre)?|de[zc](?:ember)?|d[ée]c(?:embre)?|enero|febrero|marzo|abril|junio|julio|agosto|"
+          r"septiembre|setiembre|octubre|noviembre|diciembre)")
+_DATE = (r"(?:\d{1,2}[./-]\d{1,2}[./-](?:19|20)?\d{2}|(?:19|20)\d{2}-\d{1,2}-\d{1,2}"
+         r"|\d{1,2}(?:\.|er|st|nd|rd|th)?\s+(?:de\s+)?" + _MONTH + r"\.?,?\s+(?:de\s+)?(?:19|20)\d{2}"
+         r"|" + _MONTH + r"\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+(?:19|20)\d{2})")
+# A date is a birth date only next to a word that says so: "geb. 12.03.1985", "born on March 12, 1985", "née le ..."
+BIRTH_RE = re.compile(r"(?i)(?:\bgeb\.|\bgeboren(?:\s+am)?|\bgeburtsdatum|\bgeburtstag|\*|\bdate of birth|\bbirth ?date|"
+                      r"\bd\.?o\.?b\b\.?|\bborn(?:\s+on)?|\bbirthday|\bn[ée]e?\s+le|\bdate de naissance|"
+                      r"\bfecha de nacimiento|\bnacid[oa](?:\s+el)?)"
+                      r"[\s:]{0,3}(?:(?:am|on|le|el|ist|is|est|es)\s+)?(" + _DATE + r")\b")
+# German identity card and passport number: nine characters from a reduced alphabet and a check digit (weights 7, 3, 1)
+IDCARD_RE = re.compile(r"(?<![\w-])[CFGHJKLMNPRTVWXYZ][CFGHJKLMNPRTVWXYZ0-9]{8}\d(?![\w-])")
+# Any document number right after its keyword: "Reisepass Nr. C4J7K9P2", "passport number 533401372"
+DOC_RE = re.compile(r"(?i)\b(?:(?:personal)?ausweis(?:nummer|-?nr)?|reisepass(?:nummer|-?nr)?|pass-?(?:nr|nummer)|passport|"
+                    r"id card|identity card|dokumentennummer|carte d'identit[ée]|passeport|pasaporte|"
+                    r"f[üu]hrerschein(?:nummer|-?nr)?|driving licen[cs]e|driver'?s licen[cs]e|permis de conduire)\b"
+                    r"\.?[\s:]{0,3}(?:(?:n[ro°º]|nummer|number|no|num[ée]ro|n[úu]mero)\b\.?[\s:]{0,3}|#\s?)?"
+                    r"([A-Za-z0-9]{6,12})\b")
+# Licence plates. Without a keyword only two shapes are clear enough: German "M-AB 1234" and French "AB-123-CD".
+PLATE_DE_RE = re.compile(r"(?<![\w-])([A-ZÄÖÜ]{1,3})-[A-Z]{1,2} \d{2,4}[EH]?(?![\w-])")
+PLATE_FR_RE = re.compile(r"(?<![\w-])[A-HJ-NP-TV-Z]{2}-\d{3}-[A-HJ-NP-TV-Z]{2}(?![\w-])")
+NOT_A_DISTRICT = {"DIN", "ISO", "EN", "IEC", "VDE", "USB", "TÜV", "DVD", "LED", "CD", "PC", "TV", "IT", "ICE", "IC", "RE", "RB",
+                  "A"}       # "DIN-EN 1090", "A-B 12"
+PLATE_CUE_RE = re.compile(
+    r"(?i:\b(?:kennzeichen|nummernschild|kfz|license plate|licence plate|number plate|plate number|registration|"
+    r"immatriculation|immatricul[ée]e?|plaque|matr[íi]cula)\b\.?[\s:]{0,3}(?:(?:n[ro°º]|nummer|number|no|lautet|ist|is)\b\.?[\s:]{0,3})?)"
+    r"([A-ZÄÖÜ]{1,3}[- ][A-Z]{1,2}[ -]?\d{1,4}[EH]?|[A-Z]{1,2}[- ]\d{1,5} ?[A-Z]{1,3}|[A-Z]{2}[- ]?\d{3}[- ]?[A-Z]{2}|"
+    r"\d{4}[ -]?[B-DF-HJ-NPR-TV-Z]{3}|[A-Z]{2}\d{2} ?[A-Z]{3}|[A-Z]{2} ?\d{1,6})\b")
+# Customer, contract, member, policy, staff and patient numbers: only after their keyword, and only with a digit in them
+CUSTOMER_RE = re.compile(
+    r"(?i)(?:\b(?:kunden|kd|vertrags|mitglieds|personal|patienten|versicherungsschein|policen|debitoren|mandanten)"
+    r"[-. ]{0,2}(?:nummer|nr|id|no)\b"
+    r"|\b(?:customer|client|account|member|membership|policy|employee|patient|contract) (?:number|no|id)\b"
+    r"|\b(?:customer|client|account|member) ?#"
+    r"|\bnum[ée]ro (?:de )?(?:client|contrat|adh[ée]rent|dossier)\b|\bn[°º] ?(?:de )?(?:client|contrat|adh[ée]rent)\b"
+    r"|\bn[úu]mero de (?:cliente|contrato|socio|p[óo]liza)\b|\bn[ºo°]\.? de (?:cliente|contrato|socio|p[óo]liza)\b)"
+    r"\.?[\s:#]{0,3}(?:(?:lautet|ist|is|est|es)\s+)?([A-Za-z0-9][A-Za-z0-9/-]{2,23})\b")
+# Keys and tokens that can be told by their shape
+SECRET_RE = re.compile(
+    r"-----BEGIN [A-Z ]{0,20}PRIVATE KEY-----[\x00-\x7f]{0,8000}?-----END [A-Z ]{0,20}PRIVATE KEY-----"
+    r"|\b(?:sk-[A-Za-z0-9_-]{20,}|[spr]k_(?:live|test)_[A-Za-z0-9]{16,}|gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}"
+    r"|glpat-[A-Za-z0-9_-]{20,}|hf_[A-Za-z0-9]{30,}|AKIA[0-9A-Z]{16}|AIza[0-9A-Za-z_-]{35}|xox[abprs]-[A-Za-z0-9-]{10,}"
+    r"|eyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,})")
+# Passwords, PINs, keys and user names after their keyword. Group 1: the keyword, 2: ":" / "=" (empty after "is",
+# "ist", "lautet"), 3: the value.
+CREDENTIAL_RE = re.compile(
+    r"(?i)\b(passwor[dt]|kennwort|passwd|pwd|passphrase|mot de passe|contrase[ñn]a|pin|puk|tan|api[-_ ]?key|"
+    r"client[-_ ]?secret|secret|token|zugangscode|access code|benutzername|username|user ?id|login|identifiant|usuario)\b"
+    r"\s{0,2}(?:([:=])|(?:ist|is|lautet|est|es)\b:?)\s{0,2}[\"'“„«]?([^\s\"'“”„«»]{3,64})")
+NOT_A_SECRET = {"vergessen", "vergessen?", "forgot", "forgotten", "forgotten?", "reset", "ändern", "change", "changed",
+                "required", "erforderlich", "falsch", "wrong", "incorrect", "invalid", "ungültig", "null", "none", "true",
+                "false", "oublié", "olvidada", "expired", "abgelaufen", "hidden", "redacted", "your", "ihr", "dein", "not",
+                "nicht", "the", "das", "ein", "a", "and", "und", "oder", "or"}
+
+
+def _idcard_ok(s):
+    value = lambda c: int(c) if c.isdigit() else ord(c) - 55
+    return sum(value(c) * w for c, w in zip(s[:9], (7, 3, 1) * 3)) % 10 == int(s[9])
+
+
+def document_spans(text):
+    """German identity card / passport numbers with a valid check digit (at least three digits in them, so that a word
+    in capitals does not pass), and any 6-12 character number with a digit right after "Reisepass", "passport",
+    "Führerschein" and the like."""
+    out = [(m.start(), m.end()) for m in IDCARD_RE.finditer(text)
+           if _idcard_ok(m.group()) and sum(c.isdigit() for c in m.group()) >= 3]
+    out += [m.span(1) for m in DOC_RE.finditer(text) if any(c.isdigit() for c in m.group(1))]
+    return out
+
+
+def plate_spans(text):
+    out = [m.span() for m in PLATE_DE_RE.finditer(text)          # "MPI-MF 1965": four digits that read as a year
+           if m.group(1) not in NOT_A_DISTRICT and not re.search(r" (?:19|20)\d\d$", m.group())]
+    out += [m.span() for m in PLATE_FR_RE.finditer(text)]
+    return out + [m.span(1) for m in PLATE_CUE_RE.finditer(text)]
+
+
+def credential_spans(text):
+    out = [m.span() for m in SECRET_RE.finditer(text)]
+    for m in CREDENTIAL_RE.finditer(text):
+        key, sep = m.group(1).lower(), m.group(2)
+        a, b = m.span(3)
+        while b > a and text[b - 1] in ".,;)":
+            b -= 1
+        v = text[a:b]
+        if len(v) < 3 or v.lower() in NOT_A_SECRET or not re.search(r"\w", v) or re.fullmatch(r"[xX*•.]+", v) or "://" in v:
+            continue
+        plain = bool(re.fullmatch(r"[^\W\d_]+", v)) and (v.islower() or v.istitle())     # an ordinary word
+        if key in ("pin", "puk", "tan"):
+            ok = bool(re.fullmatch(r"\d{4,8}", v))
+        elif key in ("secret", "token", "zugangscode", "access code") or "key" in key or "client" in key:
+            ok = bool(sep) and len(v) >= 8 and bool(re.search(r"\d", v))
+        elif key in ("benutzername", "username", "userid", "user id", "login", "identifiant", "usuario"):
+            ok = bool(sep) and not v[0].isupper()                     # "Login: Max" is a name, left to the tagger
+        else:                                                           # password words
+            ok = len(v) >= 4 and (bool(sep) or not plain)
+        if ok:
+            out.append((a, b))
+    return out
+
+
 EXT = r"(?:\s?(?:x|ext\.?)\s?\d{1,5})?"
 PHONE_RE = re.compile(r"(?<!\d )(?<![\w.])(?:\+|00)\d{1,3}[\s\-/.]?(?:\(?\d{1,5}\)?[\s\-/.]?){2,5}\d{2,4}" + EXT + r"(?!\w)")
 # national formats that are unambiguous: 555-123-4567, 555.123.4567x89, (030) 1234 5678
@@ -158,8 +267,15 @@ ID_LABEL_AFTER = re.compile(r"-(?:IDs?|Id|Id-?Nr|Nr|Nummer|Number|No|Code)(?![^\
 ID_LABEL = re.compile(r"(?i)(?:id-?nr|ust-?id(?:-?nr)?|sv-?nr|vsnr)\.?")
 
 
+# A field label, a legal abbreviation or a function word on its own is not a name: "TVA", "CIF", "SIREN", "RGPD", "de".
+NOT_A_NAME = frozenset("""tva cif nif nie siren siret cnae naf rcs rpm rpr btw vat ust ustid uid hrb hra rgpd gdpr
+dsgvo lopd lopdgdd iso pme sme smes kmu null n/a iban bic swift tel fax email e-mail www http https pdf faq agb cgv cgu
+de la le el los las du des del su un une the der die das und and et""".split())
+
+
 def identifier_label(text, s):
-    return bool(ID_LABEL_AFTER.match(text, s["end"]) or ID_LABEL.fullmatch(text[s["start"]:s["end"]]))
+    word = text[s["start"]:s["end"]]
+    return bool(ID_LABEL_AFTER.match(text, s["end"]) or ID_LABEL.fullmatch(word) or word.lower() in NOT_A_NAME)
 
 
 def not_a_company(text, s):
@@ -278,7 +394,17 @@ def tax_id_spans(text):
         if _steuerid_ok(m.group()) and (not m.group().isdigit() or STEUERID_CUE.search(text[max(0, m.start() - 40):m.start()])):
             out.append((m.start(), m.end()))
     out += [(m.start(), m.end()) for m in VAT_RE.finditer(text) if _vat_ok(m.group())]
+    out += [(m.start(), m.end()) for m in VAT2_RE.finditer(text) if _vat2_ok(m.group())]
+    out += [m.span(1) for m in STEUERNR_RE.finditer(text)]
     return out
+
+
+def _vat2_ok(s):
+    d = re.sub(r"\D", "", s)
+    if s.startswith("FR"):                                # key = (12 + 3 * (SIREN mod 97)) mod 97
+        return (12 + 3 * (int(d[2:]) % 97)) % 97 == int(d[:2])
+    r = 11 - sum(int(c) * w for c, w in zip(d, (5, 4, 3, 2, 7, 6, 5, 4))) % 11       # Switzerland: mod 11
+    return (0 if r == 11 else r) == int(d[8])
 
 
 def _bce_ok(s):
@@ -343,6 +469,17 @@ def regex_spans(text, regions=PHONE_REGIONS):
     out += [("TAX_ID", a, b) for a, b in tax]
     ids = ids + tax + company_id_spans(text)      # from here on: no phone or card inside an ID number
     out += [("VEHICLE_ID", m.start(), m.end()) for m in VIN_RE.finditer(text) if _vin_ok(m.group())]
+    out += [("NATIONAL_ID", a, b) for a, b in document_spans(text) if all(b <= x or a >= y for x, y in ids)]
+    out += [("DATE_OF_BIRTH", *m.span(1)) for m in BIRTH_RE.finditer(text)]
+    out += [("LICENSE_PLATE", a, b) for a, b in plate_spans(text)]
+    known = [(a, b) for t, a, b in out if t not in ("PHONE", "CREDIT_CARD")]      # "Identifiant : 12345678Z" stays an ID
+    out += [("CREDENTIAL", a, b) for a, b in credential_spans(text) if all(b <= x or a >= y for x, y in known)]
+    taken = [(a, b) for _, a, b in out]
+    for m in CUSTOMER_RE.finditer(text):                 # a number that is already something else keeps that type
+        a, b = m.span(1)
+        if re.search(r"\d", m.group(1)) and all(b <= x or a >= y for x, y in taken):
+            out.append(("CUSTOMER_ID", a, b))
+    ids = ids + [(a, b) for t, a, b in out if t in ("NATIONAL_ID", "DATE_OF_BIRTH", "CUSTOMER_ID", "CREDENTIAL")]
     for m in CARD_RE.finditer(text):
         if _luhn(m.group()) and all(m.end() <= a or m.start() >= b for a, b in ids):
             out.append(("CREDIT_CARD", m.start(), m.end()))
@@ -375,6 +512,9 @@ def regex_spans(text, regions=PHONE_REGIONS):
                     out.append(("PHONE", m.start, m.end))
     # "Ley 34/2002": a law number and its year are not a phone ("030/2002" with its leading zero may be one)
     out = [(t, a, b) for t, a, b in out if not (t == "PHONE" and re.fullmatch(r"[1-9]\d{0,2}/(?:19|20)\d\d", text[a:b]))]
+    # a full date is not a phone number: "03.04.2020", "09-10-2001"
+    out = [(t, a, b) for t, a, b in out
+           if not (t == "PHONE" and re.fullmatch(r"[0-3]?\d([./-])[01]?\d\1(?:19|20)\d\d", text[a:b]))]
     return [{"type": t, "start": a, "end": b, "score": 1.0, "source": "regex"} for t, a, b in out]
 
 
